@@ -4,6 +4,16 @@ $db = getDB();
 
 $admin_page_title = 'Buletin JAMUS';
 
+// Save Buletin Page Text Settings
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_buletin_texts') {
+    setPengaturan('header_buletin_title', trim($_POST['header_buletin_title'] ?? 'Arsip Buletin JAMUS'));
+    setPengaturan('buletin_intro_text', trim($_POST['buletin_intro_text'] ?? ''));
+    setPengaturan('buletin_section_title', trim($_POST['buletin_section_title'] ?? 'Arsip Buletin JAMUS'));
+    setPengaturan('buletin_section_desc', trim($_POST['buletin_section_desc'] ?? ''));
+    $_SESSION['flash'] = 'Pengaturan judul & pengantar Arsip Buletin JAMUS berhasil diperbarui.';
+    redirect(SITE_URL . '/admin/buletin-list.php');
+}
+
 // Delete action
 if (isset($_GET['delete']) && is_numeric($_GET['delete'])) {
     $row = $db->prepare("SELECT * FROM buletin WHERE id = ?");
@@ -68,17 +78,56 @@ require_once __DIR__ . '/includes/admin-header.php';
 <?php unset($_SESSION['flash']); endif; ?>
 
 <!-- Page Header -->
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
     <div>
         <h4 style="font-family:var(--font-heading);font-weight:800;color:var(--navy);margin-bottom:0.25rem;">Buletin JAMUS</h4>
-        <p style="font-size:0.85rem;color:var(--text-muted);margin:0;">Kelola edisi Buletin Jaminan Mutu Universitas – tampil di halaman Knowledge Center.</p>
+        <p style="font-size:0.85rem;color:var(--text-muted);margin:0;">Kelola edisi Buletin Jaminan Mutu Universitas &amp; teks pengantar halaman publik.</p>
     </div>
-    <a href="buletin-form.php" class="btn-action btn-edit" style="display:inline-flex;align-items:center;gap:0.4rem;text-decoration:none;">
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" width="15" height="15">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-        </svg>
-        Upload Buletin Baru
-    </a>
+    <div class="d-flex gap-2 align-items-center">
+        <button type="button" class="btn btn-sm btn-outline-primary fw-semibold" data-bs-toggle="collapse" data-bs-target="#collapseBuletinText" style="border-radius:8px;padding:0.45rem 0.9rem;">
+            <i class="bi bi-pencil-square me-1"></i> Edit Teks Header &amp; Pengantar
+        </button>
+        <a href="buletin-form.php" class="btn-action btn-edit" style="display:inline-flex;align-items:center;gap:0.4rem;text-decoration:none;">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" width="15" height="15">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            Upload Buletin Baru
+        </a>
+    </div>
+</div>
+
+<!-- Collapsible Buletin Text Settings -->
+<div class="collapse mb-4" id="collapseBuletinText">
+    <div class="card border shadow-sm rounded-3">
+        <div class="card-body p-4">
+            <form method="POST">
+                <input type="hidden" name="action" value="save_buletin_texts">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small text-navy">Judul Header Banner Atas (H1)</label>
+                        <input type="text" name="header_buletin_title" class="form-control" value="<?= e(getPengaturan('header_buletin_title', 'Arsip Buletin JAMUS')) ?>">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold small text-navy">Judul Seksi Arsip</label>
+                        <input type="text" name="buletin_section_title" class="form-control" value="<?= e(getPengaturan('buletin_section_title', 'Arsip Buletin JAMUS')) ?>">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-bold small text-navy">Teks Pengantar (Strip Ungu Atas)</label>
+                        <textarea name="buletin_intro_text" rows="3" class="form-control"><?= e(getPengaturan('buletin_intro_text', 'Temukan beragam informasi, wawasan, dan inspirasi seputar penjaminan mutu melalui koleksi Buletin JAMUS. Jelajahi setiap edisi berdasarkan tahun terbit untuk mengikuti perkembangan, praktik baik, dan upaya peningkatan mutu di Universitas Katolik Soegijapranata.')) ?></textarea>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-bold small text-navy">Deskripsi Bawah Judul Arsip</label>
+                        <textarea name="buletin_section_desc" rows="2" class="form-control"><?= e(getPengaturan('buletin_section_desc', 'Pilih tahun terbit untuk memfokuskan koleksi atau jelajahi seluruh edisi Buletin JAMUS Universitas Katolik Soegijapranata.')) ?></textarea>
+                    </div>
+                </div>
+                <div class="mt-3 text-end">
+                    <button type="submit" class="btn btn-primary btn-sm px-4 fw-bold">
+                        <i class="bi bi-save me-1"></i> Simpan Teks Buletin
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
 
 <!-- Filter Bar -->

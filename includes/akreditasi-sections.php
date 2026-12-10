@@ -5,6 +5,26 @@
  */
 require_once __DIR__ . '/../config/database.php';
 
+function getPeringkatBadgeStyle(string $peringkat): array {
+    $peringkat_upper = strtoupper($peringkat);
+    $badge_bg = '#F1F5F9';
+    $badge_color = '#334155';
+    if (str_contains($peringkat_upper, 'UNGGUL') || $peringkat_upper === 'A') {
+        $badge_bg = '#E8F5E9';
+        $badge_color = '#1B5E20';
+    } elseif (str_contains($peringkat_upper, 'BAIK SEKALI') || $peringkat_upper === 'B') {
+        $badge_bg = '#E3F2FD';
+        $badge_color = '#1565C0';
+    } elseif (str_contains($peringkat_upper, 'BAIK') || $peringkat_upper === 'C') {
+        $badge_bg = '#FFF8E1';
+        $badge_color = '#F57F17';
+    } elseif (str_contains($peringkat_upper, 'TERAKREDITASI')) {
+        $badge_bg = '#E8F5E9';
+        $badge_color = '#1B5E20';
+    }
+    return ['bg' => $badge_bg, 'color' => $badge_color];
+}
+
 function getAkreditasiData() {
     static $data = null;
     if ($data !== null) return $data;
@@ -13,6 +33,23 @@ function getAkreditasiData() {
     $data = [];
 
     $data['prodi_list']       = $db->query("SELECT * FROM akreditasi_prodi ORDER BY fakultas ASC, strata ASC, program_studi ASC")->fetchAll(PDO::FETCH_ASSOC);
+
+    // Ambil multi-periode dokumen per prodi (diurutkan dari periode terbaru ke terlama)
+    $prodi_periode_map = [];
+    try {
+        $perRows = $db->query("SELECT * FROM akreditasi_prodi_periode ORDER BY periode DESC, urutan ASC, id DESC")->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($perRows as $pr) {
+            $prodi_periode_map[(int)$pr['prodi_id']][] = $pr;
+        }
+    } catch (Exception $e) {}
+    $data['prodi_periode_map'] = $prodi_periode_map;
+
+    // Ambil multi-periode dokumen akreditasi institusi
+    $inst_periodes = [];
+    try {
+        $inst_periodes = $db->query("SELECT * FROM akreditasi_institusi_periode ORDER BY periode DESC, urutan ASC, id DESC")->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Exception $e) {}
+    $data['institusi_periode_list'] = $inst_periodes;
     $data['akred_peringkat']  = getPengaturan('akred_institusi_peringkat', 'UNGGUL');
     $data['akred_card_badge'] = getPengaturan('akred_card_badge', 'STATUS RESMI');
     $data['akred_card_title'] = getPengaturan('akred_card_title', 'TERAKREDITASI');
@@ -177,7 +214,42 @@ function renderAkreditasiSection($type, $block = [], $is_builder = false) {
                                 </p>
 
                                 <!-- Tombol Berkas SK & Sertifikat Akreditasi Institusi -->
+                                <?php
+                                $inst_upload_dir = __DIR__ . '/../uploads/akreditasi/';
+                                $valid_inst_periodes = [];
+                                foreach (($data['institusi_periode_list'] ?? []) as $ip) {
+                                    $has_sk   = !empty($ip['file_sk']) && file_exists($inst_upload_dir . $ip['file_sk']);
+                                    $has_cert = !empty($ip['file_sertifikat']) && file_exists($inst_upload_dir . $ip['file_sertifikat']);
+                                    if ($has_sk || $has_cert) {
+                                        $valid_inst_periodes[] = $ip;
+                                    }
+                                }
+                                ?>
                                 <div class="d-flex flex-column align-items-center gap-2">
+                                    <?php if (!empty($valid_inst_periodes)): ?>
+                                    <div class="w-100 text-start mb-1">
+                                        <label class="form-label mb-1" style="font-size:0.74rem;font-weight:700;color:rgba(255,255,255,0.85);">
+                                            <i class="bi bi-calendar-range me-1 text-warning"></i> Pilih Periode SK &amp; Sertifikat:
+                                        </label>
+                                        <select class="form-select form-select-sm inst-periode-select" data-sync-group="inst" style="border-radius:10px;font-weight:700;font-size:0.82rem;border:1.5px solid rgba(255,213,79,0.55);background:rgba(255,255,255,0.95);color:#0A192F;">
+                                            <?php foreach ($valid_inst_periodes as $ip_idx => $ip):
+                                                $ip_sk_url   = (!empty($ip['file_sk']) && file_exists($inst_upload_dir . $ip['file_sk'])) ? (SITE_URL . '/uploads/akreditasi/' . htmlspecialchars($ip['file_sk'])) : '';
+                                                $ip_cert_url = (!empty($ip['file_sertifikat']) && file_exists($inst_upload_dir . $ip['file_sertifikat'])) ? (SITE_URL . '/uploads/akreditasi/' . htmlspecialchars($ip['file_sertifikat'])) : '';
+                                            ?>
+                                            <option value="<?= $ip_idx ?>"
+                                                data-periode="<?= htmlspecialchars($ip['periode']) ?>"
+                                                data-peringkat="<?= htmlspecialchars($ip['peringkat'] ?: 'UNGGUL') ?>"
+                                                data-nosk="<?= htmlspecialchars($ip['no_sk'] ?? '') ?>"
+                                                data-sk-url="<?= $ip_sk_url ?>"
+                                                data-sk-name="<?= htmlspecialchars($ip['file_sk'] ?? '') ?>"
+                                                data-cert-url="<?= $ip_cert_url ?>"
+                                                data-cert-name="<?= htmlspecialchars($ip['file_sertifikat'] ?? '') ?>">
+                                                Periode <?= htmlspecialchars($ip['periode']) ?><?= $ip_idx === 0 ? ' (Terbaru)' : '' ?>
+                                            </option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
+                                    <?php endif; ?>
                                     <button type="button" class="btn w-100" data-bs-toggle="modal" data-bs-target="#modalDokumenInstitusi" style="background:#FFD54F;color:#0A192F;font-weight:700;font-size:0.875rem;padding:0.7rem 1.4rem;border-radius:25px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;box-shadow:0 4px 15px rgba(0,0,0,0.2);border:none;transition:transform 0.15s ease;">
                                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" width="18" height="18">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
@@ -185,7 +257,7 @@ function renderAkreditasiSection($type, $block = [], $is_builder = false) {
                                         Lihat &amp; Unduh Berkas (SK &amp; Sertifikat)
                                     </button>
                                     <small style="color:rgba(255,255,255,0.7);font-size:0.75rem;">
-                                        Tersedia file SK dan Sertifikat resmi BAN-PT langsung di server
+                                        Tersedia arsip SK dan Sertifikat resmi BAN-PT per periode
                                     </small>
                                 </div>
                             </div>
@@ -515,32 +587,72 @@ function renderAkreditasiSection($type, $block = [], $is_builder = false) {
                                             </thead>
                                             <tbody>
                                                 <?php 
+                                                $prodi_upload_dir = __DIR__ . '/../uploads/akreditasi_prodi/';
                                                 foreach ($prodis as $idx => $p): 
-                                                    $berlaku = (!empty($p['masa_berlaku']) && $p['masa_berlaku'] !== '0000-00-00') ? new DateTime($p['masa_berlaku']) : null;
+                                                    $raw_periodes = $data['prodi_periode_map'][(int)$p['id']] ?? [];
+                                                    $valid_periodes = [];
+                                                    foreach ($raw_periodes as $pr_item) {
+                                                        $has_sk   = !empty($pr_item['file_sk']) && file_exists($prodi_upload_dir . $pr_item['file_sk']);
+                                                        $has_cert = !empty($pr_item['file_sertifikat']) && file_exists($prodi_upload_dir . $pr_item['file_sertifikat']);
+                                                        if ($has_sk || $has_cert) {
+                                                            $valid_periodes[] = $pr_item;
+                                                        }
+                                                    }
+                                                    if (empty($valid_periodes)) {
+                                                        $has_legacy_sk   = !empty($p['file_sk']) && file_exists($prodi_upload_dir . $p['file_sk']);
+                                                        $has_legacy_cert = !empty($p['file_sertifikat']) && file_exists($prodi_upload_dir . $p['file_sertifikat']);
+                                                        if ($has_legacy_sk || $has_legacy_cert) {
+                                                            $valid_periodes[] = [
+                                                                'periode'         => deriveAkreditasiPeriodeFromData($p['no_sk'] ?? '', $p['file_sk'] ?? '', $p['file_sertifikat'] ?? '', $p['masa_berlaku'] ?? ''),
+                                                                'peringkat'       => $p['peringkat'] ?? '',
+                                                                'lembaga'         => $p['lembaga'] ?? '',
+                                                                'no_sk'           => $p['no_sk'] ?? '',
+                                                                'masa_berlaku'    => $p['masa_berlaku'] ?? '',
+                                                                'file_sk'         => $p['file_sk'] ?? '',
+                                                                'file_sertifikat' => $p['file_sertifikat'] ?? '',
+                                                            ];
+                                                        }
+                                                    } else {
+                                                        usort($valid_periodes, function($a, $b) {
+                                                            return strnatcasecmp($b['periode'], $a['periode']);
+                                                        });
+                                                    }
+
+                                                    $active_pr = $valid_periodes[0] ?? [
+                                                        'periode'         => '',
+                                                        'peringkat'       => $p['peringkat'] ?? '',
+                                                        'lembaga'         => $p['lembaga'] ?? '',
+                                                        'no_sk'           => $p['no_sk'] ?? '',
+                                                        'masa_berlaku'    => $p['masa_berlaku'] ?? '',
+                                                        'file_sk'         => $p['file_sk'] ?? '',
+                                                        'file_sertifikat' => $p['file_sertifikat'] ?? '',
+                                                    ];
+
+                                                    $disp_peringkat = ($active_pr['peringkat'] ?? '') ?: ($p['peringkat'] ?? '');
+                                                    $disp_lembaga   = ($active_pr['lembaga'] ?? '') ?: ($p['lembaga'] ?? '');
+                                                    $disp_nosk      = ($active_pr['no_sk'] ?? '') ?: ($p['no_sk'] ?? '');
+                                                    $disp_mb_raw    = ($active_pr['masa_berlaku'] ?? '') ?: ($p['masa_berlaku'] ?? '');
+
+                                                    $berlaku = (!empty($disp_mb_raw) && $disp_mb_raw !== '0000-00-00') ? new DateTime($disp_mb_raw) : null;
                                                     $diff = $berlaku ? (int)$today->diff($berlaku)->format("%r%a") : null;
                                                     $is_expired = ($diff !== null && $diff <= 0);
 
-                                                    $peringkat_upper = strtoupper($p['peringkat'] ?? '');
-                                                    $badge_bg = '#F1F5F9';
-                                                    $badge_color = '#334155';
-                                                    if (str_contains($peringkat_upper, 'UNGGUL') || str_contains($peringkat_upper, 'A')) {
-                                                        $badge_bg = '#E8F5E9';
-                                                        $badge_color = '#1B5E20';
-                                                    } elseif (str_contains($peringkat_upper, 'BAIK SEKALI') || str_contains($peringkat_upper, 'B')) {
-                                                        $badge_bg = '#E3F2FD';
-                                                        $badge_color = '#1565C0';
-                                                    } elseif (str_contains($peringkat_upper, 'BAIK') || str_contains($peringkat_upper, 'C')) {
-                                                        $badge_bg = '#FFF8E1';
-                                                        $badge_color = '#F57F17';
-                                                    }
+                                                    $bStyle = getPeringkatBadgeStyle($disp_peringkat);
+                                                    $badge_bg = $bStyle['bg'];
+                                                    $badge_color = $bStyle['color'];
+
+                                                    $active_sk_url = (!empty($active_pr['file_sk']) && file_exists($prodi_upload_dir . $active_pr['file_sk']))
+                                                        ? (SITE_URL . '/uploads/akreditasi_prodi/' . htmlspecialchars($active_pr['file_sk'])) : '';
+                                                    $active_cert_url = (!empty($active_pr['file_sertifikat']) && file_exists($prodi_upload_dir . $active_pr['file_sertifikat']))
+                                                        ? (SITE_URL . '/uploads/akreditasi_prodi/' . htmlspecialchars($active_pr['file_sertifikat'])) : '';
                                                 ?>
                                                 <tr class="prodi-row" 
                                                     data-prodi="<?= strtolower(htmlspecialchars($p['program_studi'] ?? '')) ?>" 
                                                     data-fakultas="<?= strtolower(htmlspecialchars($p['fakultas'] ?? '')) ?>"
                                                     data-strata="<?= strtolower(htmlspecialchars($p['strata'] ?? '')) ?>"
-                                                    data-peringkat="<?= strtolower(htmlspecialchars($p['peringkat'] ?? '')) ?>"
-                                                    data-lembaga="<?= strtolower(htmlspecialchars($p['lembaga'] ?? '')) ?>"
-                                                    data-nosk="<?= strtolower(htmlspecialchars($p['no_sk'] ?? '')) ?>">
+                                                    data-peringkat="<?= strtolower(htmlspecialchars($disp_peringkat)) ?>"
+                                                    data-lembaga="<?= strtolower(htmlspecialchars($disp_lembaga)) ?>"
+                                                    data-nosk="<?= strtolower(htmlspecialchars($disp_nosk)) ?>">
                                                     <td class="text-center text-muted" style="font-size:0.82rem;"><?= $idx + 1 ?></td>
                                                     <td class="px-3 py-3">
                                                         <div class="fw-bold" style="color:var(--navy);font-size:0.95rem;"><?= htmlspecialchars($p['program_studi'] ?? '') ?></div>
@@ -550,18 +662,18 @@ function renderAkreditasiSection($type, $block = [], $is_builder = false) {
                                                         <span class="badge bg-secondary" style="font-size:0.75rem;padding:0.35rem 0.6rem;border-radius:6px;min-width:48px;display:inline-block;text-align:center;"><?= htmlspecialchars($p['strata'] ?? '') ?></span>
                                                     </td>
                                                     <td class="px-2 py-3 text-center">
-                                                        <span class="badge" style="background:<?= $badge_bg ?>;color:<?= $badge_color ?>;font-weight:800;font-size:0.8rem;padding:0.4rem 0.75rem;border-radius:16px;min-width:96px;max-width:100%;display:inline-block;text-align:center;white-space:normal;line-height:1.3;">
-                                                            <?= htmlspecialchars($p['peringkat'] ?? '') ?>
+                                                        <span class="badge prodi-cell-peringkat-badge" style="background:<?= $badge_bg ?>;color:<?= $badge_color ?>;font-weight:800;font-size:0.8rem;padding:0.4rem 0.75rem;border-radius:16px;min-width:96px;max-width:100%;display:inline-block;text-align:center;white-space:normal;line-height:1.3;">
+                                                            <?= htmlspecialchars($disp_peringkat) ?>
                                                         </span>
                                                     </td>
                                                     <td class="px-3 py-3">
-                                                        <div class="fw-bold" style="font-size:0.9rem;color:#0F172A;"><?= htmlspecialchars($p['lembaga'] ?? '') ?></div>
-                                                        <div class="text-muted" style="font-size:0.75rem;word-break:break-word;"><?= htmlspecialchars($p['no_sk'] ?? '') ?></div>
+                                                        <div class="fw-bold prodi-cell-lembaga" style="font-size:0.9rem;color:#0F172A;"><?= htmlspecialchars($disp_lembaga) ?></div>
+                                                        <div class="text-muted prodi-cell-nosk" style="font-size:0.75rem;word-break:break-word;"><?= htmlspecialchars($disp_nosk) ?></div>
                                                     </td>
-                                                    <td class="px-2 py-3 text-center text-nowrap">
+                                                    <td class="px-2 py-3 text-center text-nowrap prodi-cell-berlaku">
                                                         <?php if ($is_expired): ?>
                                                             <span class="text-danger fw-bold" style="font-size:0.82rem;">
-                                                                <i class="bi bi-x-circle me-1"></i> Kadaluarsa
+                                                                <i class="bi bi-x-circle me-1"></i> Kadaluarsa (<?= $berlaku->format('d M Y') ?>)
                                                             </span>
                                                         <?php elseif ($berlaku): ?>
                                                             <span class="text-success fw-medium" style="font-size:0.82rem;">
@@ -573,48 +685,82 @@ function renderAkreditasiSection($type, $block = [], $is_builder = false) {
                                                     </td>
                                                     <td class="px-3 py-3">
                                                         <div class="d-flex flex-column gap-2 w-100">
-                                                            <!-- Berkas SK -->
-                                                            <?php if (!empty($p['file_sk']) && file_exists(__DIR__ . '/../uploads/akreditasi_prodi/' . $p['file_sk'])): ?>
-                                                                <div class="d-flex align-items-center justify-content-between p-1 px-2 rounded-2 gap-2" style="background:#EFF6FF;border:1px solid #BFDBFE;">
-                                                                    <span class="fw-bold text-nowrap flex-shrink-0" style="color:#1D4ED8;font-size:0.75rem;display:inline-flex;align-items:center;gap:5px;">
-                                                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
-                                                                        SK
-                                                                    </span>
-                                                                    <div class="d-flex gap-1 flex-shrink-0">
-                                                                        <a href="<?= SITE_URL ?>/uploads/akreditasi_prodi/<?= htmlspecialchars($p['file_sk']) ?>" target="_blank" class="btn btn-sm py-1 px-2 d-inline-flex align-items-center gap-1" style="font-size:0.72rem;background:#ffffff;color:#1E40AF;border:1px solid #93C5FD;border-radius:4px;font-weight:700;text-decoration:none;" title="Buka & Lihat SK di Tab Baru">
-                                                                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                                                                            Lihat
-                                                                        </a>
-                                                                        <a href="<?= SITE_URL ?>/uploads/akreditasi_prodi/<?= htmlspecialchars($p['file_sk']) ?>" download class="btn btn-sm py-1 px-2 d-inline-flex align-items-center gap-1" style="font-size:0.72rem;background:#1D4ED8;color:#ffffff;border:none;border-radius:4px;font-weight:700;text-decoration:none;" title="Unduh Berkas SK">
-                                                                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                                                                            Unduh
-                                                                        </a>
-                                                                    </div>
-                                                                </div>
+                                                            <?php if (!empty($valid_periodes)): ?>
+                                                            <!-- Dropdown Periode Otomatis -->
+                                                            <div class="d-flex align-items-center gap-1">
+                                                                <span class="text-muted fw-bold flex-shrink-0" style="font-size:0.72rem;"><i class="bi bi-calendar3 text-primary me-1"></i>Periode:</span>
+                                                                <select class="form-select form-select-sm prodi-periode-select" aria-label="Pilih periode SK dan Sertifikat" style="font-size:0.74rem;font-weight:700;border-radius:6px;border:1px solid #CBD5E1;padding:0.2rem 1.75rem 0.2rem 0.5rem;color:var(--navy);background-color:#F8FAFC;">
+                                                                    <?php foreach ($valid_periodes as $v_idx => $vp):
+                                                                        $vp_sk_url = (!empty($vp['file_sk']) && file_exists($prodi_upload_dir . $vp['file_sk']))
+                                                                            ? (SITE_URL . '/uploads/akreditasi_prodi/' . htmlspecialchars($vp['file_sk'])) : '';
+                                                                        $vp_cert_url = (!empty($vp['file_sertifikat']) && file_exists($prodi_upload_dir . $vp['file_sertifikat']))
+                                                                            ? (SITE_URL . '/uploads/akreditasi_prodi/' . htmlspecialchars($vp['file_sertifikat'])) : '';
+                                                                        $vp_per = ($vp['peringkat'] ?? '') ?: ($p['peringkat'] ?? '');
+                                                                        $vp_lem = ($vp['lembaga'] ?? '') ?: ($p['lembaga'] ?? '');
+                                                                        $vp_sk  = ($vp['no_sk'] ?? '') ?: ($p['no_sk'] ?? '');
+                                                                        $vp_mb  = ($vp['masa_berlaku'] ?? '') ?: ($p['masa_berlaku'] ?? '');
+                                                                        $vp_dt  = (!empty($vp_mb) && $vp_mb !== '0000-00-00') ? new DateTime($vp_mb) : null;
+                                                                        $vp_diff = $vp_dt ? (int)$today->diff($vp_dt)->format("%r%a") : null;
+                                                                        $vp_exp  = ($vp_diff !== null && $vp_diff <= 0);
+                                                                        $vp_st   = $vp_exp ? 'expired' : ($vp_dt ? 'valid' : 'empty');
+                                                                        $vp_lbl  = $vp_dt ? $vp_dt->format('d M Y') : '-';
+                                                                        $vp_bs   = getPeringkatBadgeStyle($vp_per);
+                                                                    ?>
+                                                                    <option value="<?= $v_idx ?>"
+                                                                        data-sk-url="<?= $vp_sk_url ?>"
+                                                                        data-cert-url="<?= $vp_cert_url ?>"
+                                                                        data-peringkat="<?= htmlspecialchars($vp_per) ?>"
+                                                                        data-badge-bg="<?= $vp_bs['bg'] ?>"
+                                                                        data-badge-color="<?= $vp_bs['color'] ?>"
+                                                                        data-lembaga="<?= htmlspecialchars($vp_lem) ?>"
+                                                                        data-nosk="<?= htmlspecialchars($vp_sk) ?>"
+                                                                        data-berlaku-status="<?= $vp_st ?>"
+                                                                        data-berlaku-label="<?= htmlspecialchars($vp_lbl) ?>">
+                                                                        <?= htmlspecialchars($vp['periode']) ?><?= ($v_idx === 0 && count($valid_periodes) > 1) ? ' (Terbaru)' : '' ?>
+                                                                    </option>
+                                                                    <?php endforeach; ?>
+                                                                </select>
+                                                            </div>
                                                             <?php endif; ?>
+
+                                                            <!-- Berkas SK -->
+                                                            <div class="prodi-sk-box d-flex align-items-center justify-content-between p-1 px-2 rounded-2 gap-2 <?= $active_sk_url ? '' : 'd-none' ?>" style="background:#EFF6FF;border:1px solid #BFDBFE;">
+                                                                <span class="fw-bold text-nowrap flex-shrink-0" style="color:#1D4ED8;font-size:0.75rem;display:inline-flex;align-items:center;gap:5px;">
+                                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                                                                    SK
+                                                                </span>
+                                                                <div class="d-flex gap-1 flex-shrink-0">
+                                                                    <a href="<?= $active_sk_url ?: '#' ?>" target="_blank" class="btn btn-sm py-1 px-2 d-inline-flex align-items-center gap-1 prodi-sk-view" style="font-size:0.72rem;background:#ffffff;color:#1E40AF;border:1px solid #93C5FD;border-radius:4px;font-weight:700;text-decoration:none;" title="Buka & Lihat SK di Tab Baru">
+                                                                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                                                        Lihat
+                                                                    </a>
+                                                                    <a href="<?= $active_sk_url ?: '#' ?>" download class="btn btn-sm py-1 px-2 d-inline-flex align-items-center gap-1 prodi-sk-dl" style="font-size:0.72rem;background:#1D4ED8;color:#ffffff;border:none;border-radius:4px;font-weight:700;text-decoration:none;" title="Unduh Berkas SK">
+                                                                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                                                        Unduh
+                                                                    </a>
+                                                                </div>
+                                                            </div>
 
                                                             <!-- Berkas Sertifikat -->
-                                                            <?php if (!empty($p['file_sertifikat']) && file_exists(__DIR__ . '/../uploads/akreditasi_prodi/' . $p['file_sertifikat'])): ?>
-                                                                <div class="d-flex align-items-center justify-content-between p-1 px-2 rounded-2 gap-2" style="background:#F0FDF4;border:1px solid #BBF7D0;">
-                                                                    <span class="fw-bold text-nowrap flex-shrink-0" style="color:#15803D;font-size:0.75rem;display:inline-flex;align-items:center;gap:5px;">
-                                                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></svg>
-                                                                        Sertifikat
-                                                                    </span>
-                                                                    <div class="d-flex gap-1 flex-shrink-0">
-                                                                        <a href="<?= SITE_URL ?>/uploads/akreditasi_prodi/<?= htmlspecialchars($p['file_sertifikat']) ?>" target="_blank" class="btn btn-sm py-1 px-2 d-inline-flex align-items-center gap-1" style="font-size:0.72rem;background:#ffffff;color:#166534;border:1px solid #86EFAC;border-radius:4px;font-weight:700;text-decoration:none;" title="Buka & Lihat Sertifikat di Tab Baru">
-                                                                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                                                                            Lihat
-                                                                        </a>
-                                                                        <a href="<?= SITE_URL ?>/uploads/akreditasi_prodi/<?= htmlspecialchars($p['file_sertifikat']) ?>" download class="btn btn-sm py-1 px-2 d-inline-flex align-items-center gap-1" style="font-size:0.72rem;background:#15803D;color:#ffffff;border:none;border-radius:4px;font-weight:700;text-decoration:none;" title="Unduh Berkas Sertifikat">
-                                                                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                                                                            Unduh
-                                                                        </a>
-                                                                    </div>
+                                                            <div class="prodi-cert-box d-flex align-items-center justify-content-between p-1 px-2 rounded-2 gap-2 <?= $active_cert_url ? '' : 'd-none' ?>" style="background:#F0FDF4;border:1px solid #BBF7D0;">
+                                                                <span class="fw-bold text-nowrap flex-shrink-0" style="color:#15803D;font-size:0.75rem;display:inline-flex;align-items:center;gap:5px;">
+                                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="7"></circle><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"></polyline></svg>
+                                                                    Sertifikat
+                                                                </span>
+                                                                <div class="d-flex gap-1 flex-shrink-0">
+                                                                    <a href="<?= $active_cert_url ?: '#' ?>" target="_blank" class="btn btn-sm py-1 px-2 d-inline-flex align-items-center gap-1 prodi-cert-view" style="font-size:0.72rem;background:#ffffff;color:#166534;border:1px solid #86EFAC;border-radius:4px;font-weight:700;text-decoration:none;" title="Buka & Lihat Sertifikat di Tab Baru">
+                                                                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                                                        Lihat
+                                                                    </a>
+                                                                    <a href="<?= $active_cert_url ?: '#' ?>" download class="btn btn-sm py-1 px-2 d-inline-flex align-items-center gap-1 prodi-cert-dl" style="font-size:0.72rem;background:#15803D;color:#ffffff;border:none;border-radius:4px;font-weight:700;text-decoration:none;" title="Unduh Berkas Sertifikat">
+                                                                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                                                        Unduh
+                                                                    </a>
                                                                 </div>
-                                                            <?php endif; ?>
+                                                            </div>
 
                                                             <!-- Jika Belum Ada Dokumen -->
-                                                            <?php if (empty($p['file_sk']) && empty($p['file_sertifikat'])): ?>
+                                                            <?php if (empty($valid_periodes)): ?>
                                                                 <span class="badge bg-light text-muted border px-2 py-1 text-center" style="font-size:0.72rem;font-weight:500;">
                                                                     Dalam Proses
                                                                 </span>
@@ -903,6 +1049,80 @@ function renderAkreditasiSection($type, $block = [], $is_builder = false) {
                             }
                         });
                     }
+                    // Delegated handler untuk dropdown periode SK & Sertifikat Prodi
+                    document.addEventListener('change', function(e) {
+                        const sel = e.target.closest('.prodi-periode-select');
+                        if (!sel) return;
+                        const opt = sel.options[sel.selectedIndex];
+                        const row = sel.closest('tr.prodi-row');
+                        if (!opt || !row) return;
+
+                        const skUrl    = opt.getAttribute('data-sk-url') || '';
+                        const certUrl  = opt.getAttribute('data-cert-url') || '';
+                        const per      = opt.getAttribute('data-peringkat') || '';
+                        const bBg      = opt.getAttribute('data-badge-bg') || '#F1F5F9';
+                        const bColor   = opt.getAttribute('data-badge-color') || '#334155';
+                        const lembaga  = opt.getAttribute('data-lembaga') || '';
+                        const nosk     = opt.getAttribute('data-nosk') || '';
+                        const bStatus  = opt.getAttribute('data-berlaku-status') || 'empty';
+                        const bLabel   = opt.getAttribute('data-berlaku-label') || '-';
+
+                        const skBox = row.querySelector('.prodi-sk-box');
+                        if (skBox) {
+                            if (skUrl) {
+                                skBox.classList.remove('d-none');
+                                const sv = skBox.querySelector('.prodi-sk-view');
+                                const sd = skBox.querySelector('.prodi-sk-dl');
+                                if (sv) sv.href = skUrl;
+                                if (sd) sd.href = skUrl;
+                            } else {
+                                skBox.classList.add('d-none');
+                            }
+                        }
+
+                        const certBox = row.querySelector('.prodi-cert-box');
+                        if (certBox) {
+                            if (certUrl) {
+                                certBox.classList.remove('d-none');
+                                const cv = certBox.querySelector('.prodi-cert-view');
+                                const cd = certBox.querySelector('.prodi-cert-dl');
+                                if (cv) cv.href = certUrl;
+                                if (cd) cd.href = certUrl;
+                            } else {
+                                certBox.classList.add('d-none');
+                            }
+                        }
+
+                        const pBadge = row.querySelector('.prodi-cell-peringkat-badge');
+                        if (pBadge && per) {
+                            pBadge.textContent = per;
+                            pBadge.style.background = bBg;
+                            pBadge.style.color = bColor;
+                        }
+
+                        const lEl = row.querySelector('.prodi-cell-lembaga');
+                        if (lEl && lembaga) lEl.textContent = lembaga;
+                        const skEl = row.querySelector('.prodi-cell-nosk');
+                        if (skEl && nosk) skEl.textContent = nosk;
+
+                        const bCell = row.querySelector('.prodi-cell-berlaku');
+                        if (bCell) {
+                            bCell.textContent = '';
+                            const span = document.createElement('span');
+                            span.style.fontSize = '0.82rem';
+                            if (bStatus === 'expired') {
+                                span.className = 'text-danger fw-bold';
+                                span.innerHTML = '<i class="bi bi-x-circle me-1"></i> Kadaluarsa (' + bLabel + ')';
+                            } else if (bStatus === 'valid') {
+                                span.className = 'text-success fw-medium';
+                                span.innerHTML = '<i class="bi bi-check-circle me-1"></i> ' + bLabel;
+                            } else {
+                                span.className = 'text-muted';
+                                span.textContent = '-';
+                            }
+                            bCell.appendChild(span);
+                        }
+                    });
                 });
                 </script>
             </section>
@@ -962,6 +1182,27 @@ function renderAkreditasiModals() {
     if (!empty($sk_setting) && file_exists(__DIR__ . '/../uploads/akreditasi/' . $sk_setting)) {
         $file_sk_institusi = $sk_setting;
     }
+    $inst_upload_dir = __DIR__ . '/../uploads/akreditasi/';
+    $valid_inst_periodes = [];
+    foreach (($data['institusi_periode_list'] ?? []) as $ip) {
+        $has_sk   = !empty($ip['file_sk']) && file_exists($inst_upload_dir . $ip['file_sk']);
+        $has_cert = !empty($ip['file_sertifikat']) && file_exists($inst_upload_dir . $ip['file_sertifikat']);
+        if ($has_sk || $has_cert) {
+            $valid_inst_periodes[] = $ip;
+        }
+    }
+
+    $active_inst_pr = $valid_inst_periodes[0] ?? [
+        'periode'         => deriveAkreditasiPeriodeFromData(getPengaturan('akred_institusi_sk', ''), '', $akred_file, ''),
+        'peringkat'       => $data['akred_peringkat'] ?? 'UNGGUL',
+        'no_sk'           => getPengaturan('akred_institusi_sk', ''),
+        'file_sk'         => $file_sk_institusi,
+        'file_sertifikat' => $file_sertifikat_institusi,
+    ];
+    $disp_cert_file = (!empty($active_inst_pr['file_sertifikat']) && file_exists($inst_upload_dir . $active_inst_pr['file_sertifikat']))
+        ? $active_inst_pr['file_sertifikat'] : $file_sertifikat_institusi;
+    $disp_sk_file = (!empty($active_inst_pr['file_sk']) && file_exists($inst_upload_dir . $active_inst_pr['file_sk']))
+        ? $active_inst_pr['file_sk'] : $file_sk_institusi;
     ?>
     <!-- MODAL BERKAS AKREDITASI INSTITUSI (SK & SERTIFIKAT) -->
     <div class="modal fade" id="modalDokumenInstitusi" tabindex="-1" aria-labelledby="modalDokumenInstitusiLabel" aria-hidden="true">
@@ -976,38 +1217,63 @@ function renderAkreditasiModals() {
                         </div>
                         <div>
                             <h5 class="modal-title mb-0 fw-bold" id="modalDokumenInstitusiLabel">Dokumen Akreditasi Institusi UNIKA</h5>
-                            <small style="color:rgba(255,255,255,0.75);">Peringkat UNGGUL – Keputusan Resmi BAN-PT</small>
+                            <small style="color:rgba(255,255,255,0.75);">Arsip Surat Keputusan (SK) &amp; Sertifikat Resmi BAN-PT per Periode</small>
                         </div>
                     </div>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body p-4" style="background:#F8FAFC;">
+                    <?php if (!empty($valid_inst_periodes)): ?>
+                    <div class="p-3 bg-white rounded-3 border shadow-sm mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                        <label class="fw-bold small text-navy mb-0">
+                            <i class="bi bi-calendar-range text-primary me-1"></i> Pilih Periode Akreditasi:
+                        </label>
+                        <select class="form-select form-select-sm inst-periode-select" data-sync-group="inst" style="max-width:260px;font-weight:700;border:1.5px solid var(--navy);border-radius:8px;color:var(--navy);">
+                            <?php foreach ($valid_inst_periodes as $ip_idx => $ip):
+                                $ip_sk_url   = (!empty($ip['file_sk']) && file_exists($inst_upload_dir . $ip['file_sk'])) ? (SITE_URL . '/uploads/akreditasi/' . htmlspecialchars($ip['file_sk'])) : '';
+                                $ip_cert_url = (!empty($ip['file_sertifikat']) && file_exists($inst_upload_dir . $ip['file_sertifikat'])) ? (SITE_URL . '/uploads/akreditasi/' . htmlspecialchars($ip['file_sertifikat'])) : '';
+                            ?>
+                            <option value="<?= $ip_idx ?>"
+                                data-periode="<?= htmlspecialchars($ip['periode']) ?>"
+                                data-peringkat="<?= htmlspecialchars($ip['peringkat'] ?: 'UNGGUL') ?>"
+                                data-nosk="<?= htmlspecialchars($ip['no_sk'] ?? '') ?>"
+                                data-sk-url="<?= $ip_sk_url ?>"
+                                data-sk-name="<?= htmlspecialchars($ip['file_sk'] ?? '') ?>"
+                                data-cert-url="<?= $ip_cert_url ?>"
+                                data-cert-name="<?= htmlspecialchars($ip['file_sertifikat'] ?? '') ?>">
+                                Periode <?= htmlspecialchars($ip['periode']) ?><?= $ip_idx === 0 ? ' (Terbaru)' : '' ?>
+                            </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <?php endif; ?>
+
                     <p class="text-muted small mb-3">
-                        Berikut adalah dokumen resmi Surat Keputusan (SK) dan Sertifikat Akreditasi Perguruan Tinggi Universitas Katolik Soegijapranata yang dapat langsung dilihat atau diunduh dari server lokal:
+                        Berikut adalah dokumen resmi Surat Keputusan (SK) dan Sertifikat Akreditasi Perguruan Tinggi Universitas Katolik Soegijapranata yang dapat langsung dilihat atau diunduh:
                     </p>
 
                     <div class="vstack gap-3">
                         <!-- Dokumen 1: Sertifikat -->
-                        <div class="card p-3 border shadow-sm" style="border-radius:var(--radius-md);background:#ffffff;">
+                        <div class="card p-3 border shadow-sm" id="instModalCertCard" style="border-radius:var(--radius-md);background:#ffffff;">
                             <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
                                 <div class="d-flex align-items-center gap-3">
                                     <div style="width:48px;height:48px;border-radius:10px;background:#FFF9C4;display:flex;align-items:center;justify-content:center;color:#F57F17;font-weight:800;font-size:1.3rem;">
                                         <i class="bi bi-award"></i>
                                     </div>
                                     <div>
-                                        <div class="fw-bold" style="color:var(--navy);font-size:1rem;">
-                                            Sertifikat Akreditasi Institusi (Unggul)
+                                        <div class="fw-bold" style="color:var(--navy);font-size:1rem;" id="instModalCertTitle">
+                                            Sertifikat Akreditasi Institusi (<?= htmlspecialchars($active_inst_pr['peringkat'] ?: 'Unggul') ?>)
                                         </div>
-                                        <div class="text-muted small">
-                                            <?= htmlspecialchars($file_sertifikat_institusi) ?>
+                                        <div class="text-muted small" id="instModalCertName">
+                                            <?= htmlspecialchars($disp_cert_file) ?>
                                         </div>
                                     </div>
                                 </div>
                                 <div class="d-flex gap-2">
-                                    <a href="<?= SITE_URL ?>/uploads/akreditasi/<?= htmlspecialchars($file_sertifikat_institusi) ?>" target="_blank" class="btn btn-sm btn-outline-primary fw-semibold px-3 py-2" style="border-radius:20px;">
+                                    <a href="<?= SITE_URL ?>/uploads/akreditasi/<?= htmlspecialchars($disp_cert_file) ?>" target="_blank" id="instModalCertView" class="btn btn-sm btn-outline-primary fw-semibold px-3 py-2" style="border-radius:20px;">
                                         <i class="bi bi-eye me-1"></i> Lihat Dokumen
                                     </a>
-                                    <a href="<?= SITE_URL ?>/uploads/akreditasi/<?= htmlspecialchars($file_sertifikat_institusi) ?>" download class="btn btn-sm fw-bold px-3 py-2" style="background:#FFD54F;color:#0A192F;border-radius:20px;border:none;">
+                                    <a href="<?= SITE_URL ?>/uploads/akreditasi/<?= htmlspecialchars($disp_cert_file) ?>" download id="instModalCertDl" class="btn btn-sm fw-bold px-3 py-2" style="background:#FFD54F;color:#0A192F;border-radius:20px;border:none;">
                                         <i class="bi bi-download me-1"></i> Unduh
                                     </a>
                                 </div>
@@ -1015,26 +1281,26 @@ function renderAkreditasiModals() {
                         </div>
 
                         <!-- Dokumen 2: SK -->
-                        <div class="card p-3 border shadow-sm" style="border-radius:var(--radius-md);background:#ffffff;">
+                        <div class="card p-3 border shadow-sm" id="instModalSkCard" style="border-radius:var(--radius-md);background:#ffffff;">
                             <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
                                 <div class="d-flex align-items-center gap-3">
                                     <div style="width:48px;height:48px;border-radius:10px;background:#E3F2FD;display:flex;align-items:center;justify-content:center;color:#1565C0;font-weight:800;font-size:1.3rem;">
                                         <i class="bi bi-file-earmark-text"></i>
                                     </div>
                                     <div>
-                                        <div class="fw-bold" style="color:var(--navy);font-size:1rem;">
+                                        <div class="fw-bold" style="color:var(--navy);font-size:1rem;" id="instModalSkTitle">
                                             Surat Keputusan (SK) Akreditasi Institusi
                                         </div>
-                                        <div class="text-muted small">
-                                            <?= htmlspecialchars($file_sk_institusi) ?>
+                                        <div class="text-muted small" id="instModalSkName">
+                                            <?= htmlspecialchars($disp_sk_file) ?>
                                         </div>
                                     </div>
                                 </div>
                                 <div class="d-flex gap-2">
-                                    <a href="<?= SITE_URL ?>/uploads/akreditasi/<?= htmlspecialchars($file_sk_institusi) ?>" target="_blank" class="btn btn-sm btn-outline-primary fw-semibold px-3 py-2" style="border-radius:20px;">
+                                    <a href="<?= SITE_URL ?>/uploads/akreditasi/<?= htmlspecialchars($disp_sk_file) ?>" target="_blank" id="instModalSkView" class="btn btn-sm btn-outline-primary fw-semibold px-3 py-2" style="border-radius:20px;">
                                         <i class="bi bi-eye me-1"></i> Lihat Dokumen
                                     </a>
-                                    <a href="<?= SITE_URL ?>/uploads/akreditasi/<?= htmlspecialchars($file_sk_institusi) ?>" download class="btn btn-sm fw-bold px-3 py-2" style="background:#FFD54F;color:#0A192F;border-radius:20px;border:none;">
+                                    <a href="<?= SITE_URL ?>/uploads/akreditasi/<?= htmlspecialchars($disp_sk_file) ?>" download id="instModalSkDl" class="btn btn-sm fw-bold px-3 py-2" style="background:#FFD54F;color:#0A192F;border-radius:20px;border:none;">
                                         <i class="bi bi-download me-1"></i> Unduh
                                     </a>
                                 </div>
@@ -1042,6 +1308,56 @@ function renderAkreditasiModals() {
                         </div>
                     </div>
                 </div>
+                <script>
+                document.addEventListener('change', function(e) {
+                    const sel = e.target.closest('.inst-periode-select');
+                    if (!sel) return;
+                    const val = sel.value;
+                    document.querySelectorAll('.inst-periode-select').forEach(function(other) {
+                        if (other !== sel) other.value = val;
+                    });
+                    const opt = sel.options[sel.selectedIndex];
+                    if (!opt) return;
+
+                    const per      = opt.getAttribute('data-peringkat') || 'Unggul';
+                    const certUrl  = opt.getAttribute('data-cert-url') || '';
+                    const certName = opt.getAttribute('data-cert-name') || '';
+                    const skUrl    = opt.getAttribute('data-sk-url') || '';
+                    const skName   = opt.getAttribute('data-sk-name') || '';
+
+                    const certCard = document.getElementById('instModalCertCard');
+                    if (certCard) {
+                        if (certUrl) {
+                            certCard.classList.remove('d-none');
+                            const t = document.getElementById('instModalCertTitle');
+                            const n = document.getElementById('instModalCertName');
+                            const v = document.getElementById('instModalCertView');
+                            const d = document.getElementById('instModalCertDl');
+                            if (t) t.textContent = 'Sertifikat Akreditasi Institusi (' + per + ')';
+                            if (n) n.textContent = certName;
+                            if (v) v.href = certUrl;
+                            if (d) d.href = certUrl;
+                        } else {
+                            certCard.classList.add('d-none');
+                        }
+                    }
+
+                    const skCard = document.getElementById('instModalSkCard');
+                    if (skCard) {
+                        if (skUrl) {
+                            skCard.classList.remove('d-none');
+                            const n = document.getElementById('instModalSkName');
+                            const v = document.getElementById('instModalSkView');
+                            const d = document.getElementById('instModalSkDl');
+                            if (n) n.textContent = skName;
+                            if (v) v.href = skUrl;
+                            if (d) d.href = skUrl;
+                        } else {
+                            skCard.classList.add('d-none');
+                        }
+                    }
+                });
+                </script>
                 <div class="modal-footer d-flex justify-content-between align-items-center" style="background:#ffffff;border-top:1px solid var(--border);padding:1rem 1.5rem;">
                     <span class="text-muted small">
                         <i class="bi bi-shield-check text-success me-1"></i> File terverifikasi dan disimpan di server lokal LPM

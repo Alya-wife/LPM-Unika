@@ -394,13 +394,16 @@ require_once __DIR__ . '/includes/navbar.php';
     <div class="container position-relative">
         <div class="hero-badge mb-3">
             <span class="hero-badge-dot"></span>
-            Publikasi &amp; Dokumentasi
+            <?= e(getPengaturan('header_berita_badge', 'Publikasi & Dokumentasi')) ?>
         </div>
-        <h1 class="page-banner-title">Berita &amp; Kegiatan</h1>
+        <h1 class="page-banner-title"><?= e(getPengaturan('header_berita_title', 'Berita & Kegiatan')) ?></h1>
+        <?php $ber_sub = getPengaturan('header_berita_sub', ''); if ($ber_sub !== ''): ?>
+        <p class="text-white-50 mt-2 mb-0" style="max-width:700px;font-size:0.95rem;line-height:1.6;"><?= e($ber_sub) ?></p>
+        <?php endif; ?>
         <div class="breadcrumb-lpm">
             <a href="<?= SITE_URL ?>/">Beranda</a>
             <span>/</span>
-            <span class="current">Berita &amp; Kegiatan</span>
+            <span class="current"><?= e(getPengaturan('nav_label_berita', 'Berita & Kegiatan')) ?></span>
         </div>
     </div>
 </div>

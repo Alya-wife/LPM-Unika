@@ -155,20 +155,27 @@ $layanan_banner_sub = getPengaturan('layanan_banner_sub', '');
 <!-- Page Banner -->
 <div class="page-banner">
     <div class="container position-relative">
-        <h1 class="page-banner-title" id="page-banner-title"><?= $active_tab === 'kunjungan' ? 'Permohonan Kunjungan Resmi' : 'Kritik &amp; Saran' ?></h1>
-        <?php if ($layanan_banner_sub): ?>
-        <p class="text-white-50 mt-2 mb-0" id="page-banner-desc" style="max-width:700px;font-size:0.95rem;line-height:1.6;"><?= e($layanan_banner_sub) ?></p>
-        <?php else: ?>
-        <p class="text-white-50 mt-2 mb-0" id="page-banner-desc" style="max-width:700px;font-size:0.95rem;line-height:1.6;">
-            <?= $active_tab === 'kunjungan' ? 'Formulir pengajuan kunjungan studi banding, benchmarking pengelolaan mutu, SPMI, AMI, dan akreditasi ke LPM UNIKA.' : 'Formulir penyampaian kritik konstruktif, saran perbaikan mutu kelembagaan, dan pengajuan surat permohonan kunjungan resmi ke LPM UNIKA.' ?>
-        </p>
+        <?php if ($active_tab === 'kunjungan'): ?>
+        <div class="hero-badge mb-3">
+            <span class="hero-badge-dot"></span>
+            <?= e(getPengaturan('header_kunjungan_badge', 'Layanan & Kemitraan Mutu')) ?>
+        </div>
         <?php endif; ?>
+        <h1 class="page-banner-title" id="page-banner-title"><?= $active_tab === 'kunjungan' ? e(getPengaturan('header_kunjungan_title', 'Permohonan Kunjungan Resmi')) : e(getPengaturan('header_layanan_title', 'Kritik & Saran')) ?></h1>
+        <?php
+        $lay_desc = $active_tab === 'kunjungan'
+            ? getPengaturan('header_kunjungan_sub', 'Formulir pengajuan kunjungan studi banding, benchmarking pengelolaan mutu, SPMI, AMI, dan akreditasi ke LPM UNIKA.')
+            : ($layanan_banner_sub ?: 'Formulir penyampaian kritik konstruktif, saran perbaikan mutu kelembagaan, dan pengajuan surat permohonan kunjungan resmi ke LPM UNIKA.');
+        ?>
+        <p class="text-white-50 mt-2 mb-0" id="page-banner-desc" style="max-width:700px;font-size:0.95rem;line-height:1.6;">
+            <?= e($lay_desc) ?>
+        </p>
         <div class="breadcrumb-lpm">
             <a href="<?= SITE_URL ?>/">Beranda</a>
             <span>/</span>
-            <a href="<?= SITE_URL ?>/layanan.php">Layanan</a>
+            <a href="<?= SITE_URL ?>/layanan.php"><?= e(getPengaturan('nav_label_layanan', 'Layanan')) ?></a>
             <span>/</span>
-            <span class="current" id="page-breadcrumb-current"><?= $active_tab === 'kunjungan' ? 'Permohonan Kunjungan' : 'Kritik &amp; Saran' ?></span>
+            <span class="current" id="page-breadcrumb-current"><?= $active_tab === 'kunjungan' ? e(getPengaturan('nav_sub_layanan_kunjungan', 'Permohonan Kunjungan')) : 'Kritik &amp; Saran' ?></span>
         </div>
     </div>
 </div>

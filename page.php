@@ -174,6 +174,9 @@ $has_builder_blocks = !empty($page_blocks);
             <?php endif; ?>
         </div>
         <h1 class="page-banner-title"><?= e($page['judul']) ?></h1>
+        <?php if (!empty($page['ringkasan'])): ?>
+        <p style="color:rgba(255,255,255,0.82);max-width:720px;font-size:0.95rem;margin-top:0.5rem;margin-bottom:0.75rem;"><?= e($page['ringkasan']) ?></p>
+        <?php endif; ?>
         <div class="breadcrumb-lpm">
             <a href="<?= SITE_URL ?>/">Beranda</a>
             <span>/</span>

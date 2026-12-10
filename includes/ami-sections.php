@@ -50,6 +50,22 @@ function renderAmiSection($type, $block = [], $is_builder = false, $selected_tah
 
     switch ($type) {
         case 'ami_pengantar':
+            $ami_badge   = getPengaturan('ami_intro_badge', 'Evaluasi Mutu');
+            $ami_title   = getPengaturan('ami_intro_title', 'Tentang Audit Mutu Internal (AMI)');
+            $ami_p1_raw  = getPengaturan('ami_intro_text', "Audit Mutu Internal (AMI) Universitas Katolik Soegijapranata merupakan proses evaluasi yang sistematis, independen, objektif, dan terdokumentasi untuk menilai kesesuaian serta efektivitas pelaksanaan Sistem Penjaminan Mutu Internal (SPMI) pada Program Studi, Fakultas, dan Unit Kerja berdasarkan standar mutu yang telah ditetapkan oleh Universitas.\n\nAMI merupakan bagian penting dari siklus PPEPP, khususnya dalam memastikan bahwa standar yang telah ditetapkan tidak hanya dilaksanakan, tetapi juga dievaluasi efektivitasnya dan ditindaklanjuti melalui upaya pengendalian serta peningkatan mutu secara berkelanjutan.");
+            $ami_p1_list = array_values(array_filter(array_map('trim', preg_split('/\R{2,}/', $ami_p1_raw))));
+            $ami_p2      = getPengaturan('ami_intro_desc2', 'AMI tidak dimaksudkan semata-mata untuk menemukan ketidaksesuaian atau kesalahan, melainkan menjadi sarana evaluasi dan perbaikan bersama (continuous improvement). Melalui proses audit, Universitas dapat mengidentifikasi kekuatan, menemukan area yang memerlukan perbaikan (opportunities for improvement), menilai efektivitas pengendalian risiko, serta memperoleh gambaran mengenai kesiapan Program Studi dan Unit Kerja dalam menghadapi akreditasi eksternal.');
+
+            $prinsip_judul   = getPengaturan('ami_prinsip_judul', 'Prinsip Kerja Audit Mutu Internal (AMI)');
+            $prinsip_intro   = getPengaturan('ami_prinsip_intro', "Audit Mutu Internal (AMI) dilaksanakan berdasarkan prinsip-prinsip yang menjamin proses audit berjalan secara profesional, objektif, independen, dan sistematis. Prinsip-prinsip ini menjadi pedoman bagi auditor dalam melaksanakan tugasnya serta bagi auditee dalam memahami dan berpartisipasi aktif selama proses audit.\n\nDalam pelaksanaannya, AMI tidak hanya berfokus pada penilaian kesesuaian terhadap standar mutu yang telah ditetapkan, tetapi juga mengevaluasi efektivitas penerapannya, mengidentifikasi risiko, serta menemukan peluang peningkatan mutu. Oleh karena itu, proses audit dilakukan melalui komunikasi yang terbuka dan konstruktif dengan tetap berlandaskan bukti yang dapat dipertanggungjawabkan.\n\nPrinsip kerja AMI meliputi:");
+            $prinsip_paras   = array_values(array_filter(array_map('trim', preg_split('/\R{2,}/', $prinsip_intro))));
+            $prinsip_items   = array_values(array_filter(array_map('trim', explode("\n", str_replace("\r\n", "\n", getPengaturan('ami_prinsip_text', "Independensi: Audit dilaksanakan secara mandiri dan bebas dari konflik kepentingan sehingga auditor dapat memberikan penilaian tanpa dipengaruhi kepentingan pribadi maupun pihak tertentu.\nObjektivitas: Setiap penilaian dan kesimpulan didasarkan pada fakta serta kondisi aktual, bukan asumsi, persepsi, atau pendapat subjektif.\nBerbasis Bukti: Setiap temuan dan kesimpulan audit harus didukung oleh bukti yang relevan, valid, memadai, dan dapat diverifikasi.\nSistematis dan Terencana: Audit dilaksanakan berdasarkan tahapan, kriteria, instrumen, dan prosedur yang jelas serta terdokumentasi.\nProfesional dan Berintegritas: Auditor melaksanakan tugas dengan kompetensi, tanggung jawab, kejujuran, kehati-hatian profesional, serta menjaga kerahasiaan informasi.\nBerorientasi pada Perbaikan Berkelanjutan: Hasil audit digunakan untuk mengidentifikasi ketidaksesuaian, risiko, dan peluang perbaikan sebagai dasar pengendalian dan peningkatan mutu.\nKomunikatif dan Konstruktif: Audit dilaksanakan melalui dialog dan komunikasi terbuka antara auditor dan auditee untuk membangun pemahaman bersama serta merumuskan langkah perbaikan yang tepat."))))));
+            $prinsip_closing = getPengaturan('ami_prinsip_closing', 'Dengan menerapkan prinsip-prinsip tersebut, AMI diharapkan tidak hanya menjadi mekanisme evaluasi pemenuhan standar, tetapi juga menjadi instrumen strategis dalam membangun budaya mutu, memperkuat tata kelola, dan mendorong peningkatan kinerja seluruh Program Studi, Fakultas, dan Unit Kerja di lingkungan Universitas Katolik Soegijapranata.');
+
+            $sasaran_judul   = getPengaturan('ami_sasaran_judul', 'Sasaran Audit Mutu Internal (AMI)');
+            $sasaran_intro   = getPengaturan('ami_sasaran_intro', "Sasaran Audit Mutu Internal (AMI) mencakup seluruh aspek penyelenggaraan pendidikan tinggi, baik akademik maupun nonakademik, pada Program Studi, Fakultas, dan Unit Kerja di lingkungan Universitas Katolik Soegijapranata.\n\nAMI bertujuan memastikan bahwa standar mutu yang telah ditetapkan tidak hanya terdokumentasi, tetapi benar-benar dilaksanakan, dievaluasi, dan ditingkatkan secara berkelanjutan.\n\nSecara umum, sasaran AMI meliputi:");
+            $sasaran_paras   = array_values(array_filter(array_map('trim', preg_split('/\R{2,}/', $sasaran_intro))));
+            $sasaran_items   = array_values(array_filter(array_map('trim', explode("\n", str_replace("\r\n", "\n", getPengaturan('ami_sasaran_text', "Pemenuhan Standar Mutu: Kesesuaian pelaksanaan kegiatan dengan SN Dikti dan Standar Pendidikan Tinggi yang ditetapkan Universitas.\nPelaksanaan Tridharma: Keterlaksanaan dan ketercapaian mutu pendidikan, penelitian, dan pengabdian kepada masyarakat.\nTata Kelola: Efektivitas pengelolaan dan pencapaian sasaran kinerja Fakultas, Program Studi, dan Unit Kerja.\nImplementasi SPMI: Konsistensi pelaksanaan siklus PPEPP.\nPengelolaan Risiko: Identifikasi, mitigasi, dan pengendalian risiko yang memengaruhi pencapaian sasaran mutu.\nTindak Lanjut Perbaikan: Efektivitas penyelesaian temuan audit dan pelaksanaan peningkatan mutu."))))));
             ?>
             <section class="py-5" style="background:#ffffff;border-bottom:1px solid var(--border);<?= $bg ?><?= $tc ?>">
                 <div class="container">
@@ -59,30 +75,85 @@ function renderAmiSection($type, $block = [], $is_builder = false, $selected_tah
                                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" width="14" height="14">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
                                 </svg>
-                                <?= htmlspecialchars(getPengaturan('ami_intro_badge', 'Evaluasi Mutu')) ?>
+                                <?= htmlspecialchars($ami_badge) ?>
                             </span>
-                            <h2 class="section-title mb-3"><?= htmlspecialchars(getPengaturan('ami_intro_title', 'Tentang Audit Mutu Internal (AMI)')) ?></h2>
-                            <p style="color:var(--text-main);line-height:1.85;font-size:1.05rem;margin-bottom:1.25rem;font-weight:500;">
-                                <?= nl2br(htmlspecialchars(getPengaturan('ami_intro_text', 'Audit Mutu Internal (AMI) Universitas Katolik Soegijapranata merupakan proses pengujian yang sistematik, mandiri, dan terdokumentasi untuk memastikan bahwa pelaksanaan penjaminan mutu di seluruh Program Studi dan Unit Kerja telah sesuai dengan Standar SPMI UNIKA.'))) ?>
+                            <h2 class="section-title mb-3"><?= htmlspecialchars($ami_title) ?></h2>
+                            <?php foreach ($ami_p1_list as $p_item): ?>
+                            <p style="color:var(--text-main);line-height:1.85;font-size:1.02rem;margin-bottom:1.1rem;font-weight:500;">
+                                <?= nl2br(htmlspecialchars($p_item)) ?>
                             </p>
+                            <?php endforeach; ?>
+
+                            <?php if ($ami_p2 !== ''): ?>
                             <div class="p-4 rounded-4 mb-4" style="background:#F8FAFC;border:1px solid var(--border);border-left:5px solid var(--navy);box-shadow:0 2px 10px rgba(10,25,47,0.03);">
                                 <p style="color:var(--text-muted);line-height:1.8;font-size:0.95rem;margin:0;">
-                                    <?= nl2br(htmlspecialchars(getPengaturan('ami_intro_desc2', 'AMI bukan kegiatan mencari kesalahan (audit kepatuhan semata), melainkan proses kolaboratif untuk mengidentifikasi potensi peningkatan mutu (opportunity for improvement), mitigasi risiko akademik, dan kesiapan akreditasi eksternal.'))) ?>
+                                    <?= nl2br(htmlspecialchars($ami_p2)) ?>
                                 </p>
                             </div>
+                            <?php endif; ?>
 
-                            <div class="row g-3">
-                                <div class="col-sm-6">
-                                    <div class="p-3 h-100" style="background:var(--bg-main);border-radius:var(--radius-sm);border-left:3px solid var(--purple);">
-                                        <div style="font-family:var(--font-heading);font-weight:700;color:var(--navy);font-size:0.95rem;margin-bottom:0.35rem;"><?= htmlspecialchars(getPengaturan('ami_prinsip_judul', 'Prinsip Kerja AMI')) ?></div>
-                                        <div style="font-size:0.85rem;color:var(--text-muted);line-height:1.6;"><?= nl2br(htmlspecialchars(getPengaturan('ami_prinsip_text', 'Objektif, profesional, independen, berbasis bukti (evidence-based), dan berorientasi solusi.'))) ?></div>
+                            <!-- Prinsip Kerja AMI -->
+                            <div class="p-4 p-md-5 rounded-4 mb-4" style="background:var(--bg-main);border:1px solid var(--border);border-left:5px solid var(--purple);">
+                                <h3 style="font-family:var(--font-heading);font-weight:800;color:var(--navy);font-size:1.25rem;margin-bottom:0.85rem;">
+                                    <i class="bi bi-shield-check me-2" style="color:var(--purple);"></i><?= htmlspecialchars($prinsip_judul) ?>
+                                </h3>
+                                <?php foreach ($prinsip_paras as $pp): ?>
+                                <p style="font-size:0.92rem;color:var(--text-muted);line-height:1.75;margin-bottom:0.75rem;">
+                                    <?= nl2br(htmlspecialchars($pp)) ?>
+                                </p>
+                                <?php endforeach; ?>
+                                <div class="vstack gap-2 mt-3 mb-3">
+                                    <?php foreach ($prinsip_items as $pi): ?>
+                                    <div class="p-3 bg-white rounded-3 border d-flex align-items-start gap-2" style="font-size:0.9rem;line-height:1.6;">
+                                        <i class="bi bi-check-circle-fill mt-1" style="color:var(--purple);flex-shrink:0;"></i>
+                                        <div>
+                                            <?php if (strpos($pi, ':') !== false):
+                                                list($p_head, $p_body) = explode(':', $pi, 2);
+                                            ?>
+                                                <strong style="color:var(--navy);"><?= htmlspecialchars(trim($p_head)) ?>:</strong>
+                                                <span style="color:var(--text-muted);"><?= htmlspecialchars(trim($p_body)) ?></span>
+                                            <?php else: ?>
+                                                <span style="color:var(--text-muted);"><?= htmlspecialchars($pi) ?></span>
+                                            <?php endif; ?>
+                                        </div>
                                     </div>
+                                    <?php endforeach; ?>
                                 </div>
-                                <div class="col-sm-6">
-                                    <div class="p-3 h-100" style="background:var(--bg-main);border-radius:var(--radius-sm);border-left:3px solid #1565C0;">
-                                        <div style="font-family:var(--font-heading);font-weight:700;color:var(--navy);font-size:0.95rem;margin-bottom:0.35rem;"><?= htmlspecialchars(getPengaturan('ami_sasaran_judul', 'Sasaran Audit')) ?></div>
-                                        <div style="font-size:0.85rem;color:var(--text-muted);line-height:1.6;"><?= nl2br(htmlspecialchars(getPengaturan('ami_sasaran_text', 'Seluruh Fakultas, Program Studi, Lembaga Penelitian, Pengabdian, dan Unit Pelaksana Teknis.'))) ?></div>
+                                <?php if ($prinsip_closing !== ''): ?>
+                                <p style="font-size:0.92rem;color:var(--navy);font-weight:500;line-height:1.75;margin-bottom:0;">
+                                    <?= nl2br(htmlspecialchars($prinsip_closing)) ?>
+                                </p>
+                                <?php endif; ?>
+                            </div>
+
+                            <!-- Sasaran Audit Mutu Internal (AMI) -->
+                            <div class="p-4 p-md-5 rounded-4" style="background:var(--bg-main);border:1px solid var(--border);border-left:5px solid #1565C0;">
+                                <h3 style="font-family:var(--font-heading);font-weight:800;color:var(--navy);font-size:1.25rem;margin-bottom:0.85rem;">
+                                    <i class="bi bi-bullseye me-2 text-primary"></i><?= htmlspecialchars($sasaran_judul) ?>
+                                </h3>
+                                <?php foreach ($sasaran_paras as $sp): ?>
+                                <p style="font-size:0.92rem;color:var(--text-muted);line-height:1.75;margin-bottom:0.75rem;">
+                                    <?= nl2br(htmlspecialchars($sp)) ?>
+                                </p>
+                                <?php endforeach; ?>
+                                <div class="row g-3 mt-1">
+                                    <?php foreach ($sasaran_items as $si): ?>
+                                    <div class="col-md-6">
+                                        <div class="p-3 bg-white rounded-3 border h-100 d-flex align-items-start gap-2" style="font-size:0.88rem;line-height:1.6;">
+                                            <i class="bi bi-arrow-right-circle-fill text-primary mt-1" style="flex-shrink:0;"></i>
+                                            <div>
+                                                <?php if (strpos($si, ':') !== false):
+                                                    list($s_head, $s_body) = explode(':', $si, 2);
+                                                ?>
+                                                    <strong style="color:var(--navy);"><?= htmlspecialchars(trim($s_head)) ?>:</strong>
+                                                    <span style="color:var(--text-muted);"><?= htmlspecialchars(trim($s_body)) ?></span>
+                                                <?php else: ?>
+                                                    <span style="color:var(--text-muted);"><?= htmlspecialchars($si) ?></span>
+                                                <?php endif; ?>
+                                            </div>
+                                        </div>
                                     </div>
+                                    <?php endforeach; ?>
                                 </div>
                             </div>
                         </div>

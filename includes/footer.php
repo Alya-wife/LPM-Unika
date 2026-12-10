@@ -7,9 +7,18 @@
                     <div class="brand-logo-wrap">
                         <img src="<?= SITE_URL ?>/assets/images/logo-unika.png" alt="Logo UNIKA Soegijapranata" class="brand-logo-img" loading="lazy">
                     </div>
+                    <?php
+                    $f_brand_title = getPengaturan('footer_brand_title', getPengaturan('site_title', 'Lembaga Penjaminan Mutu'));
+                    if (strtoupper(trim($f_brand_title)) === 'LPM UNIKA') {
+                        $f_brand_title = 'Lembaga Penjaminan Mutu';
+                    }
+                    $f_brand_sub = getPengaturan('footer_brand_subtitle', getPengaturan('site_subtitle', 'Universitas Katolik Soegijapranata'));
+                    ?>
                     <div>
-                        <div class="footer-brand-title"><?= e(getPengaturan('site_title', 'LPM UNIKA')) ?></div>
-                        <div class="footer-brand-sub"><?= e(getPengaturan('site_subtitle', 'Lembaga Penjaminan Mutu')) ?></div>
+                        <div class="footer-brand-title"><?= e($f_brand_title) ?></div>
+                        <?php if ($f_brand_sub !== '' && stripos($f_brand_title, $f_brand_sub) === false): ?>
+                        <div class="footer-brand-sub"><?= e($f_brand_sub) ?></div>
+                        <?php endif; ?>
                     </div>
                 </div>
                 <p class="footer-desc" style="max-width:520px;line-height:1.75;"><?= e(getPengaturan('footer_desc', 'Lembaga Penjaminan Mutu Universitas Katolik Soegijapranata berkomitmen untuk mewujudkan mutu pendidikan tinggi yang unggul, berkelanjutan, dan berdaya saing global.')) ?></p>
@@ -66,10 +75,10 @@
         <!-- Footer Bottom -->
         <div class="footer-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
             <div class="footer-copyright">
-                &copy; <?= date('Y') ?> LPM Universitas Katolik Soegijapranata (UNIKA). All rights reserved.
+                &copy; <?= date('Y') ?> <?= e(getPengaturan('footer_copyright', 'Lembaga Penjaminan Mutu Universitas Katolik Soegijapranata. All rights reserved.')) ?>
             </div>
             <div class="footer-copyright" style="font-size:0.75rem;color:rgba(255,255,255,0.45);">
-                Lembaga Penjaminan Mutu &bull; Universitas Katolik Soegijapranata
+                <?= e(getPengaturan('footer_brand_right', 'Lembaga Penjaminan Mutu • Universitas Katolik Soegijapranata')) ?>
             </div>
         </div>
     </div>

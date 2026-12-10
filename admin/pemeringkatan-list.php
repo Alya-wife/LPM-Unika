@@ -88,9 +88,40 @@ $counts = [
     'lokal'         => (int)$db->query("SELECT COUNT(*) FROM pemeringkatan WHERE kategori = 'lokal'")->fetchColumn(),
 ];
 
-$cur_color_int = getPengaturan('pemeringkatan_color_internasional', '#1E3A8A');
+    $cur_color_int = getPengaturan('pemeringkatan_color_internasional', '#1E3A8A');
 $cur_color_nas = getPengaturan('pemeringkatan_color_nasional', '#991B1B');
 $cur_color_lok = getPengaturan('pemeringkatan_color_lokal', '#0D9488');
+
+$extra_css = '
+<style>
+.pemeringkatan-table-wrap {
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+}
+.pemeringkatan-table {
+    width: 100%;
+    table-layout: fixed;
+    min-width: 720px;
+}
+.pemeringkatan-table th,
+.pemeringkatan-table td {
+    padding: 0.75rem 0.6rem;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+}
+.pemeringkatan-desc-clamp {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    white-space: normal;
+    font-size: 0.78rem;
+    line-height: 1.4;
+}
+</style>
+';
 
 require_once __DIR__ . '/includes/admin-header.php';
 ?>
@@ -247,18 +278,18 @@ require_once __DIR__ . '/includes/admin-header.php';
         </form>
     </div>
 
-    <div class="admin-table-wrap m-0 border-0 shadow-none">
-        <table class="admin-table">
+    <div class="admin-table-wrap pemeringkatan-table-wrap m-0 border-0 shadow-none">
+        <table class="admin-table pemeringkatan-table">
             <thead>
                 <tr>
-                    <th style="width:50px;" class="text-center">No</th>
-                    <th style="width:140px;">Section / Segmen</th>
-                    <th style="width:150px;">Peringkat</th>
+                    <th style="width:42px;" class="text-center">No</th>
+                    <th style="width:114px;">Section / Segmen</th>
+                    <th style="width:120px;">Peringkat</th>
                     <th>Judul &amp; Lembaga Penilai</th>
-                    <th style="width:160px;">Sumber &amp; Berkas</th>
-                    <th style="width:75px;" class="text-center">Tahun</th>
-                    <th style="width:80px;" class="text-center">Status</th>
-                    <th style="width:110px;" class="text-center">Aksi</th>
+                    <th style="width:126px;">Sumber &amp; Berkas</th>
+                    <th style="width:62px;" class="text-center">Tahun</th>
+                    <th style="width:68px;" class="text-center">Status</th>
+                    <th style="width:84px;" class="text-center">Aksi</th>
                 </tr>
             </thead>
             <tbody>
@@ -331,15 +362,15 @@ require_once __DIR__ . '/includes/admin-header.php';
                             <?php endif; ?>
                         </div>
                         <?php if (!empty($item['deskripsi'])): ?>
-                        <div class="text-muted small mt-1 text-truncate" style="max-width:380px;font-size:0.78rem;">
+                        <div class="text-muted mt-1 pemeringkatan-desc-clamp">
                             <?= e($item['deskripsi']) ?>
                         </div>
                         <?php endif; ?>
                     </td>
                     <td>
-                        <div class="d-flex flex-column gap-1" style="width: 135px;">
+                        <div class="d-flex flex-column gap-1 w-100">
                             <?php if (!empty($item['link_url'])): ?>
-                            <a href="<?= e($item['link_url']) ?>" target="_blank" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center justify-content-center gap-1 py-1 px-2" style="font-size:0.75rem; border-radius:6px; white-space:nowrap; width:100%; text-decoration:none;">
+                            <a href="<?= e($item['link_url']) ?>" target="_blank" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center justify-content-center gap-1 py-1 px-2" style="font-size:0.73rem; border-radius:6px; white-space:nowrap; width:100%; text-decoration:none;">
                                 <i class="bi bi-box-arrow-up-right"></i> Link Sumber
                             </a>
                             <?php endif; ?>
@@ -351,8 +382,8 @@ require_once __DIR__ . '/includes/admin-header.php';
                                 $f_url = SITE_URL . '/uploads/akreditasi/' . $item['file_sertifikat'];
                             }
                             ?>
-                            <a href="<?= $f_url ?>" target="_blank" class="btn btn-sm btn-outline-success d-inline-flex align-items-center justify-content-center gap-1 py-1 px-2" style="font-size:0.75rem; border-radius:6px; white-space:nowrap; width:100%; text-decoration:none;">
-                                <i class="bi bi-file-earmark-pdf"></i> Berkas Sertifikat
+                            <a href="<?= $f_url ?>" target="_blank" class="btn btn-sm btn-outline-success d-inline-flex align-items-center justify-content-center gap-1 py-1 px-2" style="font-size:0.73rem; border-radius:6px; white-space:nowrap; width:100%; text-decoration:none;">
+                                <i class="bi bi-file-earmark-pdf"></i> Sertifikat
                             </a>
                             <?php endif; ?>
 
@@ -370,11 +401,11 @@ require_once __DIR__ . '/includes/admin-header.php';
                         </a>
                     </td>
                     <td class="text-center">
-                        <div class="d-inline-flex align-items-center gap-1">
-                            <a href="pemeringkatan-form.php?id=<?= $item['id'] ?>" class="btn-action edit" title="Edit Data">
+                        <div class="d-inline-flex align-items-center justify-content-center gap-1">
+                            <a href="pemeringkatan-form.php?id=<?= $item['id'] ?>" class="btn-action btn-edit" style="padding:0.35rem 0.55rem;" title="Edit Data">
                                 <i class="bi bi-pencil"></i>
                             </a>
-                            <a href="?delete=<?= $item['id'] ?>" class="btn-action delete" onclick="return confirm('Apakah Anda yakin ingin menghapus data pemeringkatan ini?');" title="Hapus Data">
+                            <a href="?delete=<?= $item['id'] ?>" class="btn-action btn-delete" style="padding:0.35rem 0.55rem;" onclick="return confirm('Apakah Anda yakin ingin menghapus data pemeringkatan ini?');" title="Hapus Data">
                                 <i class="bi bi-trash"></i>
                             </a>
                         </div>

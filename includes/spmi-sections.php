@@ -13,7 +13,7 @@ function getSpmiData($kategori_filter = '', $tahun_filter = '') {
     $db = getDB();
     $data = [];
 
-    $data['spmi_intro_text'] = getPengaturan('spmi_intro_text', 'Sistem Penjaminan Mutu Internal (SPMI) Universitas Katolik Soegijapranata merupakan kegiatan sistemik penjaminan mutu pendidikan tinggi yang dilaksanakan secara mandiri oleh universitas untuk mengendalikan dan meningkatkan penyelenggaraan pendidikan tinggi secara berencana dan berkelanjutan.');
+    $data['spmi_intro_text'] = getPengaturan('spmi_intro_text', "Sistem Penjaminan Mutu Internal (SPMI) merupakan suatu sistem yang dikembangkan dan dilaksanakan secara mandiri oleh perguruan tinggi untuk menjamin dan meningkatkan mutu penyelenggaraan pendidikan tinggi secara terencana, sistematis, dan berkelanjutan.\n\nSPMI dilaksanakan melalui siklus PPEPP yang meliputi Penetapan, Pelaksanaan, Evaluasi, Pengendalian, dan Peningkatan Standar Pendidikan Tinggi. Siklus ini menjadi landasan bagi seluruh unit kerja, fakultas, dan program studi dalam memastikan bahwa penyelenggaraan pendidikan tinggi telah memenuhi standar yang ditetapkan serta terus ditingkatkan sesuai dengan perkembangan dan kebutuhan institusi.\n\nMelalui penerapan SPMI, Universitas Katolik Soegijapranata membangun komitmen bersama untuk mewujudkan tata kelola perguruan tinggi yang bermutu, akuntabel, dan berorientasi pada perbaikan berkelanjutan.");
 
     // Dokumen Mutu
     $categories_dokumen_table = [];
@@ -84,6 +84,20 @@ function renderSpmiSection($type, $block = [], $is_builder = false, $kategori_fi
 
     switch ($type) {
         case 'spmi_pengantar':
+            $spmi_badge    = getPengaturan('spmi_intro_badge', $block['badge'] ?? 'Pengantar Mutu');
+            $spmi_title    = getPengaturan('spmi_intro_title', $block['title'] ?? 'Mengenal SPMI di Universitas Katolik Soegijapranata');
+            if ($spmi_title === 'Mengenal SPMI di UNIKA') {
+                $spmi_title = 'Mengenal SPMI di Universitas Katolik Soegijapranata';
+            }
+            $raw_intro     = $data['spmi_intro_text'];
+            $intro_paras   = array_values(array_filter(array_map('trim', preg_split('/\R{2,}/', $raw_intro))));
+            $spmi_quote    = getPengaturan('spmi_intro_quote', 'SPMI bukan sekadar kewajiban memenuhi standar, melainkan komitmen bersama untuk membangun budaya mutu dan mewujudkan keunggulan institusi secara berkelanjutan.');
+            $tujuan_title  = getPengaturan('spmi_tujuan_title', 'Tujuan Pokok SPMI');
+            $tujuan_intro  = getPengaturan('spmi_tujuan_intro', 'Tujuan pokok SPMI meliputi:');
+            $tujuan_items  = array_values(array_filter(array_map('trim', explode("\n", str_replace("\r\n", "\n", getPengaturan('spmi_tujuan_items', "Menjamin pemenuhan standar mutu, yaitu memastikan seluruh penyelenggaraan pendidikan tinggi, baik akademik maupun nonakademik, dilaksanakan sesuai standar yang telah ditetapkan.\nMeningkatkan mutu secara berkelanjutan, melalui pelaksanaan siklus PPEPP (Penetapan, Pelaksanaan, Evaluasi, Pengendalian, dan Peningkatan).\nMembangun budaya mutu, dengan menumbuhkan kesadaran dan tanggung jawab seluruh sivitas akademika serta unit kerja terhadap mutu.\nMendorong pencapaian visi dan misi perguruan tinggi, melalui penyelenggaraan tridharma perguruan tinggi dan tata kelola institusi yang bermutu.\nMempersiapkan perguruan tinggi menghadapi akreditasi, melalui pengelolaan mutu yang sistematis, terdokumentasi, dan berbasis bukti."))))));
+            $reg_title     = getPengaturan('spmi_regulasi_title', 'Landasan Regulasi');
+            $reg_items     = array_values(array_filter(array_map('trim', explode("\n", str_replace("\r\n", "\n", getPengaturan('spmi_regulasi_items', "Undang-Undang Nomor 12 Tahun 2012 tentang Pendidikan Tinggi.\nPeraturan Menteri Pendidikan Tinggi, Sains, dan Teknologi Nomor 39 Tahun 2025 tentang Penjaminan Mutu Pendidikan Tinggi sebagaimana telah diubah dengan Permendiktisaintek Nomor 10 Tahun 2026."))))));
+            $reg_closing   = getPengaturan('spmi_regulasi_closing', 'Melalui landasan regulasi tersebut, Universitas mengembangkan SPMI berdasarkan siklus PPEPP dengan memperhatikan Standar Nasional Pendidikan Tinggi dan standar pendidikan tinggi yang ditetapkan oleh Universitas sesuai visi, misi, dan karakteristik institusi.');
             ?>
             <section class="py-5" style="background:#ffffff;border-bottom:1px solid var(--border);<?= $bg ?><?= $tc ?>">
                 <div class="container">
@@ -92,27 +106,71 @@ function renderSpmiSection($type, $block = [], $is_builder = false, $kategori_fi
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" width="14" height="14">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="m11.25 11.25.041-.02a.75.75 0 0 1 1.063.852l-.708 2.836a.75.75 0 0 0 1.063.853l.041-.021M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-3.75h.008v.008H12V8.25Z" />
                             </svg>
-                            <?= htmlspecialchars($block['badge'] ?? 'Pengantar Mutu') ?>
+                            <?= htmlspecialchars($spmi_badge) ?>
                         </span>
-                        <h2 class="section-title mb-3"><?= htmlspecialchars($block['title'] ?? 'Mengenal SPMI di UNIKA') ?></h2>
-                        <p style="color:var(--text-main);line-height:1.8;font-size:1rem;margin-bottom:1.25rem;">
-                            <?= nl2br(htmlspecialchars($block['subtitle'] ?? $data['spmi_intro_text'])) ?>
-                        </p>
-                        <p style="color:var(--text-muted);line-height:1.75;font-size:0.95rem;margin-bottom:1.75rem;">
-                            SPMI UNIKA dirancang berlandaskan nilai-nilai Kristiani dan semangat Santo Soegijapranata <em>(Talenta Pro Patria et Humanitate)</em> untuk memastikan lulusan memiliki integritas moral, keunggulan akademik, serta kepekaan sosial yang tinggi.
-                        </p>
+                        <h2 class="section-title mb-3"><?= htmlspecialchars($spmi_title) ?></h2>
 
-                        <div class="row g-3">
-                            <div class="col-sm-6">
-                                <div class="p-3" style="background:var(--bg-main);border-radius:var(--radius-sm);border-left:3px solid var(--purple);">
-                                    <div style="font-family:var(--font-heading);font-weight:700;color:var(--navy);font-size:0.9rem;margin-bottom:0.25rem;">Tujuan Pokok SPMI</div>
-                                    <div style="font-size:0.82rem;color:var(--text-muted);line-height:1.5;">Memelihara dan meningkatkan mutu pendidikan tinggi secara berkelanjutan <em>(continuous improvement)</em>.</div>
+                        <?php foreach ($intro_paras as $p_txt): ?>
+                        <p style="color:var(--text-main);line-height:1.85;font-size:0.98rem;margin-bottom:1rem;">
+                            <?= nl2br(htmlspecialchars($p_txt)) ?>
+                        </p>
+                        <?php endforeach; ?>
+
+                        <?php if ($spmi_quote !== ''): ?>
+                        <div class="p-3 px-4 rounded-3 mb-4" style="background:#FAF5FF;border:1px solid #E9D5FF;border-left:4px solid var(--purple);color:#3B0764;font-weight:600;font-size:0.94rem;line-height:1.65;">
+                            <?= nl2br(htmlspecialchars($spmi_quote)) ?>
+                        </div>
+                        <?php endif; ?>
+
+                        <div class="row g-4 mt-1">
+                            <div class="col-lg-7">
+                                <div class="p-4 h-100" style="background:var(--bg-main);border-radius:var(--radius-md);border:1px solid var(--border);border-left:4px solid var(--purple);">
+                                    <div style="font-family:var(--font-heading);font-weight:800;color:var(--navy);font-size:1.05rem;margin-bottom:0.45rem;">
+                                        <?= htmlspecialchars($tujuan_title) ?>
+                                    </div>
+                                    <?php if ($tujuan_intro !== ''): ?>
+                                    <p style="font-size:0.88rem;color:var(--text-muted);margin-bottom:0.75rem;"><?= htmlspecialchars($tujuan_intro) ?></p>
+                                    <?php endif; ?>
+                                    <ul style="list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:0.65rem;">
+                                        <?php foreach ($tujuan_items as $idx_t => $item_t): ?>
+                                        <li style="display:flex;align-items:flex-start;gap:10px;font-size:0.87rem;color:var(--text-main);line-height:1.6;">
+                                            <span style="width:22px;height:22px;border-radius:50%;background:rgba(106,27,154,0.12);color:var(--purple);font-weight:800;font-size:0.75rem;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px;">
+                                                <?= $idx_t + 1 ?>
+                                            </span>
+                                            <span>
+                                                <?php if (strpos($item_t, ',') !== false):
+                                                    list($lead, $rest) = explode(',', $item_t, 2);
+                                                ?>
+                                                    <strong style="color:var(--navy);"><?= htmlspecialchars($lead) ?></strong>,<?= htmlspecialchars($rest) ?>
+                                                <?php else: ?>
+                                                    <?= htmlspecialchars($item_t) ?>
+                                                <?php endif; ?>
+                                            </span>
+                                        </li>
+                                        <?php endforeach; ?>
+                                    </ul>
                                 </div>
                             </div>
-                            <div class="col-sm-6">
-                                <div class="p-3" style="background:var(--bg-main);border-radius:var(--radius-sm);border-left:3px solid #1565C0;">
-                                    <div style="font-family:var(--font-heading);font-weight:700;color:var(--navy);font-size:0.9rem;margin-bottom:0.25rem;">Landasan Regulasi</div>
-                                    <div style="font-size:0.82rem;color:var(--text-muted);line-height:1.5;">UU No. 12/2012 tentang Pendidikan Tinggi dan Permendikbudristek No. 53/2023.</div>
+                            <div class="col-lg-5">
+                                <div class="p-4 h-100 d-flex flex-column justify-content-between" style="background:var(--bg-main);border-radius:var(--radius-md);border:1px solid var(--border);border-left:4px solid #1565C0;">
+                                    <div>
+                                        <div style="font-family:var(--font-heading);font-weight:800;color:var(--navy);font-size:1.05rem;margin-bottom:0.75rem;">
+                                            <?= htmlspecialchars($reg_title) ?>
+                                        </div>
+                                        <ul style="list-style:none;padding:0;margin:0 0 1rem;display:flex;flex-direction:column;gap:0.65rem;">
+                                            <?php foreach ($reg_items as $item_r): ?>
+                                            <li style="display:flex;align-items:flex-start;gap:8px;font-size:0.87rem;color:var(--text-main);line-height:1.6;font-weight:500;">
+                                                <i class="bi bi-journal-check text-primary mt-1" style="flex-shrink:0;"></i>
+                                                <span><?= htmlspecialchars($item_r) ?></span>
+                                            </li>
+                                            <?php endforeach; ?>
+                                        </ul>
+                                    </div>
+                                    <?php if ($reg_closing !== ''): ?>
+                                    <div class="p-3 rounded-3" style="background:#EFF6FF;border:1px solid #BFDBFE;font-size:0.82rem;color:#1E3A8A;line-height:1.6;">
+                                        <?= nl2br(htmlspecialchars($reg_closing)) ?>
+                                    </div>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                         </div>
@@ -590,7 +648,7 @@ function renderSpmiSection($type, $block = [], $is_builder = false, $kategori_fi
 
         case 'spmi_kemendikti':
             // Pengaturan Dinamis 3 Portal Utama SPMI
-            $sista_name  = getPengaturan('portal_sista_name', 'Portal SISTA');
+            $sista_name  = getPengaturan('portal_sista_name', 'Portal SISTA 1.0');
             $sista_badge = getPengaturan('portal_sista_badge', 'STANDAR AKADEMIK');
             $sista_desc  = getPengaturan('portal_sista_desc', 'Pemantauan & pelaporan siklus PPEPP, perumusan capaian, bukti dukung pelaksanaan, dan rencana tindak lanjut termonitor secara digital terintegrasi.');
             $sista_st    = getPengaturan('portal_sista_status', 'active');
@@ -598,21 +656,21 @@ function renderSpmiSection($type, $block = [], $is_builder = false, $kategori_fi
             $sista_cs_t  = getPengaturan('portal_sista_cs_title', 'Tautan Sistem SISTA Belum Dibuka');
             $sista_cs_d  = getPengaturan('portal_sista_cs_desc', 'Pemantauan dan pelaporan siklus PPEPP diaktifkan sesuai jadwal.');
 
-            $spmi_name   = getPengaturan('portal_spmi_name', 'Portal SPMI Kemendikti');
+            $spmi_name   = getPengaturan('portal_spmi_name', 'Portal SPMI Kemdiktisaintek');
             $spmi_badge  = getPengaturan('portal_spmi_badge', 'PELAPORAN NASIONAL');
             $spmi_desc   = getPengaturan('portal_spmi_desc', 'Rekapitulasi dan pelaporan evaluasi pelaksanaan penjaminan mutu perguruan tinggi secara berkala kepada Kementerian Pendidikan Tinggi, Sains, dan Teknologi.');
             $spmi_st     = getPengaturan('portal_spmi_status', 'active');
             $spmi_url    = getPengaturan('portal_spmi_url', 'https://spmi.kemdiktisaintek.go.id/auth/login');
-            $spmi_cs_t   = getPengaturan('portal_spmi_cs_title', 'Tautan Sistem SPMI Kemendikti Belum Dibuka');
+            $spmi_cs_t   = getPengaturan('portal_spmi_cs_title', 'Tautan Sistem SPMI Kemdiktisaintek Belum Dibuka');
             $spmi_cs_d   = getPengaturan('portal_spmi_cs_desc', 'Pelaporan evaluasi pelaksanaan penjaminan mutu akan diaktifkan sesuai jadwal.');
 
-            $eppepp_name  = getPengaturan('portal_eppepp_name', 'Portal E-PPEPP');
+            $eppepp_name  = getPengaturan('portal_eppepp_name', 'Portal SISTA 2.0');
             $eppepp_badge = getPengaturan('portal_eppepp_badge', 'SIKLUS MUTU PPEPP');
             $eppepp_desc  = getPengaturan('portal_eppepp_desc', 'Sistem informasi elektronik implementasi, evaluasi pelaksanaan, dan pengendalian tahapan siklus PPEPP secara berkesinambungan.');
             $eppepp_st   = getPengaturan('portal_eppepp_status', 'coming_soon');
             $eppepp_url  = getPengaturan('portal_eppepp_url', 'https://e-ppepp.unika.ac.id');
-            $eppepp_cs_t = getPengaturan('portal_eppepp_cs_title', 'Tautan Sistem e-PPEPP Belum Dibuka');
-            $eppepp_cs_d = getPengaturan('portal_eppepp_cs_desc', 'Pelaksanaan dan evaluasi sistem e-PPEPP akan diaktifkan sesuai jadwal.');
+            $eppepp_cs_t = getPengaturan('portal_eppepp_cs_title', 'Tautan Portal SISTA 2.0 Belum Dibuka');
+            $eppepp_cs_d = getPengaturan('portal_eppepp_cs_desc', 'Pelaksanaan dan evaluasi sistem SISTA 2.0 akan diaktifkan sesuai jadwal.');
             ?>
             <section class="py-5" style="background:#ffffff;border-top:1px solid var(--border);border-bottom:1px solid var(--border);<?= $bg ?><?= $tc ?>" id="hasil-kemendikti">
                 <div class="container">

@@ -15,16 +15,16 @@ require_once __DIR__ . '/includes/knowledge-sections.php';
     <div class="container position-relative">
         <div class="hero-badge mb-3">
             <span class="hero-badge-dot"></span>
-            Tanya Jawab &amp; Bantuan
+            <?= e(getPengaturan('header_faq_badge', 'Tanya Jawab & Bantuan')) ?>
         </div>
-        <h1 class="page-banner-title">Tanya Jawab (FAQ) Mutu</h1>
+        <h1 class="page-banner-title"><?= e(getPengaturan('header_faq_title', 'Tanya Jawab (FAQ) Mutu')) ?></h1>
         <p class="text-white-50 mt-2 mb-0" style="max-width:700px;font-size:0.95rem;line-height:1.6;">
-            Temukan jawaban atas pertanyaan lazim terkait tata kelola penjaminan mutu, pelaksanaan audit internal, hingga persiapan akreditasi program studi.
+            <?= e(getPengaturan('header_faq_sub', 'Temukan jawaban atas pertanyaan lazim terkait tata kelola penjaminan mutu, pelaksanaan audit internal, hingga persiapan akreditasi program studi.')) ?>
         </p>
         <div class="breadcrumb-lpm">
             <a href="<?= SITE_URL ?>/">Beranda</a>
             <span>/</span>
-            <span class="current">FAQ</span>
+            <span class="current"><?= e(getPengaturan('nav_label_faq', 'FAQ')) ?></span>
         </div>
     </div>
 </div>

@@ -21,19 +21,25 @@ if (!in_array($view, ['mengenal', 'ppepp', 'dokumen'])) {
 
 if ($view === 'mengenal') {
     $page_title   = 'Mengenal SPMI – Sistem Penjaminan Mutu Internal';
-    $meta_desc    = 'Mengenal SPMI Universitas Katolik Soegijapranata, pengantar sistem penjaminan mutu internal, Portal SISTA, Portal SPMI Kemendikti, dan Portal E-PPEPP.';
-    $banner_title = 'Mengenal SPMI &amp; Portal Mutu';
-    $crumb_label  = 'Mengenal SPMI';
+    $meta_desc    = 'Mengenal SPMI Universitas Katolik Soegijapranata, pengantar sistem penjaminan mutu internal, Portal SISTA, Portal SPMI Kemdiktisaintek, dan Portal SISTA 2.0.';
+    $banner_badge = getPengaturan('header_spmi_mengenal_badge', 'Sistem Penjaminan Mutu Internal');
+    $banner_title = getPengaturan('header_spmi_mengenal_title', 'Mengenal SPMI & Portal Mutu');
+    $spmi_banner_sub = getPengaturan('spmi_banner_subtitle', '');
+    $crumb_label  = getPengaturan('nav_sub_spmi_mengenal', 'Mengenal SPMI');
 } elseif ($view === 'ppepp') {
     $page_title   = 'Siklus PPEPP – Sistem Penjaminan Mutu Internal';
     $meta_desc    = '5 Tahapan Siklus PPEPP SPMI UNIKA: Penetapan, Pelaksanaan, Evaluasi, Pengendalian, dan Peningkatan Mutu Berkelanjutan.';
-    $banner_title = 'Siklus Mutu PPEPP';
-    $crumb_label  = 'Siklus PPEPP';
+    $banner_badge = getPengaturan('header_spmi_ppepp_badge', 'Sistem Penjaminan Mutu Internal');
+    $banner_title = getPengaturan('header_spmi_ppepp_title', 'Siklus Mutu PPEPP');
+    $spmi_banner_sub = getPengaturan('header_spmi_ppepp_sub', '');
+    $crumb_label  = getPengaturan('nav_sub_spmi_ppepp', 'Siklus PPEPP');
 } elseif ($view === 'dokumen') {
     $page_title   = 'Dokumen Mutu SPMI – Sistem Penjaminan Mutu Internal';
     $meta_desc    = 'Dokumen Mutu SPMI LPM UNIKA: Kebijakan Mutu, Manual Mutu, Standar Mutu, Formulir Mutu dengan pencarian dan filter tahun.';
-    $banner_title = 'Dokumen Mutu SPMI';
-    $crumb_label  = 'Dokumen SPMI';
+    $banner_badge = getPengaturan('header_spmi_dokumen_badge', 'Sistem Penjaminan Mutu Internal');
+    $banner_title = getPengaturan('header_spmi_dokumen_title', 'Dokumen Mutu SPMI');
+    $spmi_banner_sub = getPengaturan('header_spmi_dokumen_sub', '');
+    $crumb_label  = getPengaturan('nav_sub_spmi_dokumen', 'Dokumen SPMI');
 }
 
 // Filter kategori & tahun
@@ -43,8 +49,6 @@ $tahun_filter    = isset($_GET['tahun']) ? trim($_GET['tahun']) : '';
 require_once __DIR__ . '/includes/header.php';
 require_once __DIR__ . '/includes/navbar.php';
 require_once __DIR__ . '/includes/spmi-sections.php';
-
-$spmi_banner_sub = getPengaturan('spmi_banner_subtitle', '');
 ?>
 
 <!-- Page Banner -->
@@ -52,16 +56,16 @@ $spmi_banner_sub = getPengaturan('spmi_banner_subtitle', '');
     <div class="container position-relative">
         <div class="hero-badge mb-3">
             <span class="hero-badge-dot"></span>
-            Sistem Penjaminan Mutu Internal
+            <?= e($banner_badge) ?>
         </div>
-        <h1 class="page-banner-title"><?= $banner_title ?></h1>
-        <?php if ($spmi_banner_sub && $view === 'mengenal'): ?>
+        <h1 class="page-banner-title"><?= htmlspecialchars($banner_title) ?></h1>
+        <?php if ($spmi_banner_sub !== ''): ?>
         <p class="text-white-50 mt-2 mb-0" style="max-width:700px;font-size:0.95rem;line-height:1.6;"><?= e($spmi_banner_sub) ?></p>
         <?php endif; ?>
         <div class="breadcrumb-lpm">
             <a href="<?= SITE_URL ?>/">Beranda</a>
             <span>/</span>
-            <a href="<?= SITE_URL ?>/spmi.php">SPMI</a>
+            <a href="<?= SITE_URL ?>/spmi.php"><?= e(getPengaturan('nav_label_spmi', 'SPMI')) ?></a>
             <span>/</span>
             <span class="current"><?= htmlspecialchars($crumb_label) ?></span>
         </div>
@@ -74,15 +78,15 @@ $spmi_banner_sub = getPengaturan('spmi_banner_subtitle', '');
         <div class="d-flex justify-content-center flex-wrap gap-2">
             <a href="<?= SITE_URL ?>/spmi.php?view=mengenal"
                class="nav-pill-lpm <?= $view === 'mengenal' ? 'active' : 'inactive' ?>">
-                <i class="bi bi-info-circle-fill"></i> Mengenal SPMI
+                <i class="bi bi-info-circle-fill"></i> <?= e(getPengaturan('nav_sub_spmi_mengenal', 'Mengenal SPMI')) ?>
             </a>
             <a href="<?= SITE_URL ?>/spmi.php?view=ppepp"
                class="nav-pill-lpm <?= $view === 'ppepp' ? 'active' : 'inactive' ?>">
-                <i class="bi bi-arrow-repeat"></i> Siklus PPEPP
+                <i class="bi bi-arrow-repeat"></i> <?= e(getPengaturan('nav_sub_spmi_ppepp', 'Siklus PPEPP')) ?>
             </a>
             <a href="<?= SITE_URL ?>/spmi.php?view=dokumen"
                class="nav-pill-lpm <?= $view === 'dokumen' ? 'active' : 'inactive' ?>">
-                <i class="bi bi-file-earmark-check-fill"></i> Dokumen SPMI
+                <i class="bi bi-file-earmark-check-fill"></i> <?= e(getPengaturan('nav_sub_spmi_dokumen', 'Dokumen SPMI')) ?>
             </a>
         </div>
     </div>

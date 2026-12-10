@@ -15,18 +15,18 @@ require_once __DIR__ . '/includes/akreditasi-sections.php';
     <div class="container position-relative">
         <div class="hero-badge mb-3">
             <span class="hero-badge-dot"></span>
-            Program Studi &amp; Berkas Resmi
+            <?= e(getPengaturan('header_akred_prodi_badge', 'Program Studi & Berkas Resmi')) ?>
         </div>
-        <h1 class="page-banner-title">Daftar Akreditasi Program Studi</h1>
+        <h1 class="page-banner-title"><?= e(getPengaturan('header_akred_prodi_title', 'Daftar Akreditasi Program Studi')) ?></h1>
         <p class="text-white-50 mt-2 mb-0" style="max-width:700px;font-size:0.95rem;line-height:1.6;">
-            Cari peringkat akreditasi program studi Anda dan unduh salinan digital resmi Surat Keputusan (SK) serta Sertifikat Akreditasi.
+            <?= e(getPengaturan('header_akred_prodi_sub', 'Cari peringkat akreditasi program studi Anda dan unduh salinan digital resmi Surat Keputusan (SK) serta Sertifikat Akreditasi.')) ?>
         </p>
         <div class="breadcrumb-lpm">
             <a href="<?= SITE_URL ?>/">Beranda</a>
             <span>/</span>
-            <a href="<?= SITE_URL ?>/akreditasi.php">Akreditasi</a>
+            <a href="<?= SITE_URL ?>/akreditasi.php"><?= e(getPengaturan('nav_label_akreditasi', 'Akreditasi')) ?></a>
             <span>/</span>
-            <span class="current">Program Studi</span>
+            <span class="current"><?= e(getPengaturan('nav_sub_akred_prodi', 'Daftar Program Studi')) ?></span>
         </div>
     </div>
 </div>

@@ -341,7 +341,7 @@ $accred_nav_alerts = checkAccreditationExpirations();
             </button>
             <div class="admin-dropdown-menu">
                 <a href="<?= SITE_URL ?>/admin/ami-pengantar.php" class="admin-subnav-link <?= $current_admin === 'ami-pengantar' ? 'active' : '' ?>">
-                    <span>• Pengantar AMI</span>
+                    <span>• Mengenal AMI</span>
                 </a>
                 <a href="<?= SITE_URL ?>/admin/ami-siklus-list.php" class="admin-subnav-link <?= in_array($current_admin, ['ami-siklus-list','ami-siklus1-form','ami-siklus4-dok-form','ami-siklus4-form','ami-siklus5-form','ami-periode']) ? 'active' : '' ?>">
                     <span>• Siklus AMI</span>
@@ -471,6 +471,17 @@ $accred_nav_alerts = checkAccreditationExpirations();
         </div>
         <?php endif; ?>
 
+        <?php if (canAccessModule('pengaturan')): ?>
+        <div style="margin-bottom:0.35rem;">
+            <a href="<?= SITE_URL ?>/admin/pengaturan-halaman.php" class="admin-nav-link <?= $current_admin === 'pengaturan-halaman' ? 'active' : '' ?>">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12" />
+                </svg>
+                <span>Header &amp; Bar Navigasi</span>
+            </a>
+        </div>
+        <?php endif; ?>
+
         <!-- 10. Kelola Halaman (Pages - Dropdown) -->
         <?php if (canAccessModule('pages')): ?>
         <?php $grp_pages = in_array($current_admin, ['page-list','page-form','kategori-page']); ?>
@@ -496,7 +507,7 @@ $accred_nav_alerts = checkAccreditationExpirations();
         <?php endif; ?>
 
         <!-- 11. Pengaturan Sistem & Pengguna (Dropdown) -->
-        <?php $grp_pengaturan = in_array($current_admin, ['pengaturan', 'convert-images', 'user-list', 'user-form']); ?>
+        <?php $grp_pengaturan = in_array($current_admin, ['pengaturan', 'pengaturan-halaman', 'convert-images', 'user-list', 'user-form']); ?>
         <div class="admin-nav-dropdown <?= $grp_pengaturan ? 'open' : '' ?>">
             <button type="button" class="admin-dropdown-toggle <?= $grp_pengaturan ? 'active' : '' ?>" onclick="toggleAdminNav(this)">
                 <span class="d-flex align-items-center gap-2">
@@ -512,6 +523,9 @@ $accred_nav_alerts = checkAccreditationExpirations();
                 <?php if (canAccessModule('pengaturan')): ?>
                 <a href="<?= SITE_URL ?>/admin/pengaturan.php" class="admin-subnav-link <?= $current_admin === 'pengaturan' ? 'active' : '' ?>">
                     <span>• Identitas &amp; Kontak</span>
+                </a>
+                <a href="<?= SITE_URL ?>/admin/pengaturan-halaman.php" class="admin-subnav-link <?= $current_admin === 'pengaturan-halaman' ? 'active' : '' ?>">
+                    <span>• Header &amp; Bar Navigasi</span>
                 </a>
                 <a href="<?= SITE_URL ?>/admin/convert-images.php" class="admin-subnav-link <?= $current_admin === 'convert-images' ? 'active' : '' ?>">
                     <span>• Konversi WebP HD</span>

@@ -575,18 +575,18 @@ try {
     <div class="container position-relative">
         <div class="hero-badge mb-3">
             <span class="hero-badge-dot"></span>
-            Pelaksanaan Mutu Komprehensif
+            <?= e(getPengaturan('header_siklus_ami_badge', 'Pelaksanaan Mutu Komprehensif')) ?>
         </div>
-        <h1 class="page-banner-title">Siklus Audit Mutu Internal (AMI)</h1>
+        <h1 class="page-banner-title"><?= e(getPengaturan('header_siklus_ami_title', 'Siklus Audit Mutu Internal (AMI)')) ?></h1>
         <p class="text-white-50 mt-2 mb-0" style="max-width:720px;font-size:0.95rem;line-height:1.6;">
             <?= e(getPengaturan('ami_siklus_banner_desc', 'Rangkaian terintegrasi tahapan Siklus 1 hingga Siklus 5 AMI Universitas Katolik Soegijapranata untuk menjamin standar mutu pendidikan tinggi yang unggul dan berkelanjutan.')) ?>
         </p>
         <div class="breadcrumb-lpm">
             <a href="<?= SITE_URL ?>/">Beranda</a>
             <span>/</span>
-            <a href="<?= SITE_URL ?>/ami.php">AMI</a>
+            <a href="<?= SITE_URL ?>/ami.php"><?= e(getPengaturan('nav_label_ami', 'AMI')) ?></a>
             <span>/</span>
-            <span class="current">Siklus AMI</span>
+            <span class="current"><?= e(getPengaturan('nav_sub_ami_siklus', 'Siklus AMI')) ?></span>
         </div>
     </div>
 </div>

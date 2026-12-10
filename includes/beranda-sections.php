@@ -695,11 +695,11 @@ function renderBerandaSection($type, $block = [], $is_builder = false) {
 
         case 'beranda_cta':
         case 'cta':
-            $cta_title    = !empty($block['title']) ? $block['title'] : 'Butuh Informasi Lebih Lanjut?';
-            $cta_sub      = !empty($block['subtitle']) ? $block['subtitle'] : 'Tim LPM UNIKA siap membantu Anda. Hubungi kami untuk pertanyaan seputar penjaminan mutu, akreditasi, dan dokumen SPMI.';
-            $cta_btn_text = !empty($block['btn_text']) ? $block['btn_text'] : 'Hubungi Kami';
+            $cta_title    = !empty($block['title']) ? $block['title'] : getPengaturan('beranda_cta_title', 'Butuh Informasi Lebih Lanjut?');
+            $cta_sub      = !empty($block['subtitle']) ? $block['subtitle'] : getPengaturan('beranda_cta_sub', 'Tim Lembaga Penjaminan Mutu Universitas Katolik Soegijapranata siap membantu Anda. Hubungi kami untuk pertanyaan seputar penjaminan mutu, akreditasi, dan dokumen SPMI.');
+            $cta_btn_text = !empty($block['btn_text']) ? $block['btn_text'] : getPengaturan('beranda_cta_btn1', 'Hubungi Kami');
             $cta_btn_link = !empty($block['btn_link']) ? $block['btn_link'] : 'kontak.php';
-            $cta_btn2_txt = !empty($block['btn2_text']) ? $block['btn2_text'] : 'Akses Dokumen SPMI';
+            $cta_btn2_txt = !empty($block['btn2_text']) ? $block['btn2_text'] : getPengaturan('beranda_cta_btn2', 'Akses Dokumen SPMI');
             $cta_btn2_lnk = !empty($block['btn2_link']) ? $block['btn2_link'] : 'spmi.php';
             ?>
             <section style="<?= $bg ?: 'background: linear-gradient(135deg, var(--navy) 0%, var(--navy-mid) 60%, var(--purple-dark) 100%);' ?> padding: 4rem 0; position:relative; overflow:hidden;">

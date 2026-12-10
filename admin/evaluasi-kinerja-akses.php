@@ -314,7 +314,7 @@ require_once __DIR__ . '/includes/admin-header.php';
                 <div class="modal-body p-4">
                     <div class="mb-3">
                         <label class="form-label fw-bold">Nama Lengkap &amp; Gelar <span class="text-danger">*</span></label>
-                        <input type="text" name="nama" class="form-control" placeholder="Contoh: dr. Maya Yanuarty, M.Biomed" required>
+                        <input type="text" name="nama" class="form-control" placeholder="Contoh: Stefani Lily Indarto, SE., MM." required>
                     </div>
                     <div class="mb-3">
                         <label class="form-label fw-bold">Email Akun Google <span class="text-danger">*</span></label>

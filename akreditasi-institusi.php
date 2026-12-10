@@ -15,18 +15,18 @@ require_once __DIR__ . '/includes/akreditasi-sections.php';
     <div class="container position-relative">
         <div class="hero-badge mb-3">
             <span class="hero-badge-dot"></span>
-            Status Resmi BAN-PT
+            <?= e(getPengaturan('header_akred_inst_badge', 'Status Resmi BAN-PT')) ?>
         </div>
-        <h1 class="page-banner-title">Akreditasi Institusi</h1>
+        <h1 class="page-banner-title"><?= e(getPengaturan('header_akred_inst_title', 'Akreditasi Institusi')) ?></h1>
         <p class="text-white-50 mt-2 mb-0" style="max-width:700px;font-size:0.95rem;line-height:1.6;">
-            Universitas Katolik Soegijapranata meraih peringkat akreditasi tertinggi <strong>UNGGUL</strong> berdasarkan Surat Keputusan Badan Akreditasi Nasional Perguruan Tinggi.
+            <?= e(getPengaturan('header_akred_inst_sub', 'Universitas Katolik Soegijapranata meraih peringkat akreditasi tertinggi UNGGUL berdasarkan Surat Keputusan Badan Akreditasi Nasional Perguruan Tinggi.')) ?>
         </p>
         <div class="breadcrumb-lpm">
             <a href="<?= SITE_URL ?>/">Beranda</a>
             <span>/</span>
-            <a href="<?= SITE_URL ?>/akreditasi.php">Akreditasi</a>
+            <a href="<?= SITE_URL ?>/akreditasi.php"><?= e(getPengaturan('nav_label_akreditasi', 'Akreditasi')) ?></a>
             <span>/</span>
-            <span class="current">Akreditasi Institusi</span>
+            <span class="current"><?= e(getPengaturan('nav_sub_akred_institusi', 'Akreditasi Institusi')) ?></span>
         </div>
     </div>
 </div>

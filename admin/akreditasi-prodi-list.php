@@ -16,6 +16,13 @@ if (isset($_GET['delete']) && is_numeric($_GET['delete'])) {
             deleteUploadedFile($data['file_sk'], 'akreditasi_prodi');
         }
     }
+    $stPer = $db->prepare("SELECT file_sertifikat, file_sk FROM akreditasi_prodi_periode WHERE prodi_id = ?");
+    $stPer->execute([$id]);
+    foreach ($stPer->fetchAll(PDO::FETCH_ASSOC) as $pr) {
+        if (!empty($pr['file_sertifikat'])) deleteUploadedFile($pr['file_sertifikat'], 'akreditasi_prodi');
+        if (!empty($pr['file_sk'])) deleteUploadedFile($pr['file_sk'], 'akreditasi_prodi');
+    }
+    $db->prepare("DELETE FROM akreditasi_prodi_periode WHERE prodi_id = ?")->execute([$id]);
     $db->prepare("DELETE FROM akreditasi_prodi WHERE id = ?")->execute([$id]);
     $_SESSION['flash'] = 'Data Akreditasi Program Studi berhasil dihapus.';
     redirect(SITE_URL . '/admin/akreditasi-prodi-list.php');
@@ -54,7 +61,7 @@ $akred_nasional_desc  = getPengaturan('akred_nasional_desc', 'Ringkasan capaian 
 $akred_nasional_mode  = getPengaturan('akred_nasional_mode', 'otomatis');
 $akred_nasional_custom = json_decode(getPengaturan('akred_nasional_custom_data', '{}'), true);
 
-$list = $db->query("SELECT * FROM akreditasi_prodi ORDER BY fakultas ASC, strata ASC, program_studi ASC")->fetchAll(PDO::FETCH_OBJ);
+$list = $db->query("SELECT ap.*, (SELECT COUNT(*) FROM akreditasi_prodi_periode p WHERE p.prodi_id = ap.id AND (TRIM(COALESCE(p.file_sk,'')) != '' OR TRIM(COALESCE(p.file_sertifikat,'')) != '')) AS jml_periode FROM akreditasi_prodi ap ORDER BY ap.fakultas ASC, ap.strata ASC, ap.program_studi ASC")->fetchAll(PDO::FETCH_OBJ);
 
 // Hitung rekapitulasi otomatis dari data prodi
 $auto_peringkat = ['Unggul' => 0, 'Baik Sekali' => 0, 'Baik' => 0, 'Terakreditasi' => 0, 'Terakreditasi Sementara' => 0];
@@ -263,9 +270,14 @@ function toggleManualRekap(mode) {
                 <tr <?= $is_expired ? 'style="background-color: #fff5f5;"' : ($is_warning ? 'style="background-color: #fffdf0;"' : '') ?>>
                     <td>
                         <div style="font-weight:600;color:var(--navy);"><?= e($d->strata) ?> <?= e($d->program_studi) ?></div>
-                        <?php if ($d->file_sertifikat): ?>
-                            <a href="<?= SITE_URL ?>/uploads/akreditasi_prodi/<?= e($d->file_sertifikat) ?>" target="_blank" class="small text-primary text-decoration-none mt-1 d-inline-block"><i class="bi bi-file-earmark-pdf"></i> Lihat File</a>
-                        <?php endif; ?>
+                        <div class="d-flex align-items-center gap-2 flex-wrap mt-1">
+                            <?php if ($d->file_sertifikat): ?>
+                                <a href="<?= SITE_URL ?>/uploads/akreditasi_prodi/<?= e($d->file_sertifikat) ?>" target="_blank" class="small text-primary text-decoration-none"><i class="bi bi-file-earmark-pdf"></i> Lihat File</a>
+                            <?php endif; ?>
+                            <?php if (!empty($d->jml_periode) && (int)$d->jml_periode > 0): ?>
+                                <span class="badge bg-light text-dark border" style="font-size:0.7rem;"><i class="bi bi-layers me-1 text-primary"></i><?= (int)$d->jml_periode ?> Periode</span>
+                            <?php endif; ?>
+                        </div>
                     </td>
                     <td><div class="small"><?= e($d->fakultas) ?></div></td>
                     <td><span class="badge bg-purple px-2 py-1"><?= e($d->peringkat) ?></span></td>

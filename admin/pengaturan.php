@@ -10,6 +10,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $fields = [
         'site_title',
         'site_subtitle',
+        'navbar_brand_title',
+        'navbar_brand_subtitle',
+        'footer_brand_title',
+        'footer_brand_subtitle',
+        'footer_copyright',
         'alamat',
         'telepon',
         'email',
@@ -31,8 +36,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $flash = $_SESSION['flash'] ?? '';
 unset($_SESSION['flash']);
 
-$site_title     = getPengaturan('site_title', 'LPM UNIKA');
-$site_subtitle  = getPengaturan('site_subtitle', 'Universitas Katolik Soegijapranata');
+$site_title            = getPengaturan('site_title', 'Lembaga Penjaminan Mutu');
+$site_subtitle         = getPengaturan('site_subtitle', 'Universitas Katolik Soegijapranata');
+$navbar_brand_title    = getPengaturan('navbar_brand_title', 'Lembaga Penjaminan Mutu');
+$navbar_brand_subtitle = getPengaturan('navbar_brand_subtitle', 'Universitas Katolik Soegijapranata');
+$footer_brand_title    = getPengaturan('footer_brand_title', 'Lembaga Penjaminan Mutu');
+$footer_brand_subtitle = getPengaturan('footer_brand_subtitle', 'Universitas Katolik Soegijapranata');
+$footer_copyright      = getPengaturan('footer_copyright', 'Lembaga Penjaminan Mutu Universitas Katolik Soegijapranata. All rights reserved.');
 $alamat         = getPengaturan('alamat', "Ruang Lembaga Penjaminan Mutu\nGedung Thomas Aquinas Lantai 5\nKampus Universitas Katolik Soegijapranata\nJalan Pawiyatan Luhur IV/1 Bendan Duwur Semarang 50234");
 $telepon        = getPengaturan('telepon', '024-8441555 Ext 1473');
 $email          = getPengaturan('email', 'lpm@unika.ac.id');
@@ -69,6 +79,11 @@ require_once __DIR__ . '/includes/admin-header.php';
                 </a>
             </li>
             <li class="nav-item">
+                <a class="nav-link" href="pengaturan-halaman.php?tab=navbar" style="font-weight:600;font-size:0.85rem;border-radius:8px;color:#0284C7;">
+                    <i class="bi bi-menu-button-wide me-1"></i> Header &amp; Bar Navigasi
+                </a>
+            </li>
+            <li class="nav-item">
                 <a class="nav-link" href="advance-setting.php" style="font-weight:600;font-size:0.85rem;border-radius:8px;color:#7C3AED;">
                     <i class="bi bi-layout-text-window-reverse me-1"></i> Visual Page Builder
                 </a>
@@ -87,21 +102,56 @@ require_once __DIR__ . '/includes/admin-header.php';
             <div style="padding:1.75rem;">
                 <form method="POST">
                     <!-- Brand & Nama -->
-                    <h5 style="font-family:var(--font-heading);font-weight:700;color:var(--navy);margin-bottom:1rem;padding-bottom:0.5rem;border-bottom:2px solid var(--border);">
-                        1. Identitas Website &amp; Lembaga
-                    </h5>
+                    <div class="d-flex align-items-center justify-content-between mb-3 pb-2 border-bottom flex-wrap gap-2">
+                        <h5 style="font-family:var(--font-heading);font-weight:700;color:var(--navy);margin:0;">
+                            1. Identitas Website, Bar Atas &amp; Footer Lembaga
+                        </h5>
+                        <a href="pengaturan-halaman.php?tab=navbar" class="btn btn-sm btn-outline-primary fw-semibold" style="border-radius:8px;">
+                            Kelola Menu Bar Atas &amp; Header Semua Halaman &rarr;
+                        </a>
+                    </div>
                     <div class="row g-3 mb-4">
                         <div class="col-md-6">
                             <label class="form-label" style="font-family:var(--font-heading);font-weight:600;color:var(--navy);">
-                                Nama Singkat Unit (Navbar Brand)
+                                Judul Utama Bar Navigasi Atas (Navbar Brand)
+                            </label>
+                            <input type="text" name="navbar_brand_title" class="form-control" style="border:1.5px solid var(--border);padding:0.7rem 1rem;" value="<?= e($navbar_brand_title) ?>" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" style="font-family:var(--font-heading);font-weight:600;color:var(--navy);">
+                                Subjudul Bar Navigasi Atas
+                            </label>
+                            <input type="text" name="navbar_brand_subtitle" class="form-control" style="border:1.5px solid var(--border);padding:0.7rem 1rem;" value="<?= e($navbar_brand_subtitle) ?>">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" style="font-family:var(--font-heading);font-weight:600;color:var(--navy);">
+                                Judul Brand Bagian Bawah (Footer Title)
+                            </label>
+                            <input type="text" name="footer_brand_title" class="form-control" style="border:1.5px solid var(--border);padding:0.7rem 1rem;" value="<?= e($footer_brand_title) ?>" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" style="font-family:var(--font-heading);font-weight:600;color:var(--navy);">
+                                Subjudul Brand Footer
+                            </label>
+                            <input type="text" name="footer_brand_subtitle" class="form-control" style="border:1.5px solid var(--border);padding:0.7rem 1rem;" value="<?= e($footer_brand_subtitle) ?>">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label" style="font-family:var(--font-heading);font-weight:600;color:var(--navy);">
+                                Nama Singkat Sistem (`site_title`)
                             </label>
                             <input type="text" name="site_title" class="form-control" style="border:1.5px solid var(--border);padding:0.7rem 1rem;" value="<?= e($site_title) ?>" required>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label" style="font-family:var(--font-heading);font-weight:600;color:var(--navy);">
-                                Nama Panjang Universitas / Subjudul
+                                Nama Universitas (`site_subtitle`)
                             </label>
                             <input type="text" name="site_subtitle" class="form-control" style="border:1.5px solid var(--border);padding:0.7rem 1rem;" value="<?= e($site_subtitle) ?>" required>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label" style="font-family:var(--font-heading);font-weight:600;color:var(--navy);">
+                                Teks Copyright Footer Bawah
+                            </label>
+                            <input type="text" name="footer_copyright" class="form-control" style="border:1.5px solid var(--border);padding:0.7rem 1rem;" value="<?= e($footer_copyright) ?>">
                         </div>
                         <div class="col-12">
                             <label class="form-label" style="font-family:var(--font-heading);font-weight:600;color:var(--navy);">

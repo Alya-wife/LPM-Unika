@@ -27,15 +27,18 @@ require_once __DIR__ . '/includes/navbar.php';
     <div class="container position-relative">
         <div class="hero-badge mb-3">
             <span class="hero-badge-dot"></span>
-            Jadwal &amp; Agenda Resmi Mutu
+            <?= e(getPengaturan('header_kalender_badge', 'Jadwal & Agenda Resmi Mutu')) ?>
         </div>
-        <h1 class="page-banner-title">Kalender Mutu <?= e($filter_periode) ?></h1>
+        <h1 class="page-banner-title"><?= e(getPengaturan('header_kalender_title', 'Kalender Mutu')) ?> <?= e($filter_periode) ?></h1>
+        <?php $kal_sub = getPengaturan('header_kalender_sub', ''); if ($kal_sub !== ''): ?>
+        <p class="text-white-50 mt-2 mb-0" style="max-width:700px;font-size:0.95rem;line-height:1.6;"><?= e($kal_sub) ?></p>
+        <?php endif; ?>
         <div class="breadcrumb-lpm">
             <a href="<?= SITE_URL ?>/">Beranda</a>
             <span>/</span>
-            <a href="<?= SITE_URL ?>/knowledge.php">Knowledge Center</a>
+            <a href="<?= SITE_URL ?>/faq.php"><?= e(getPengaturan('nav_label_faq', 'Knowledge Center')) ?></a>
             <span>/</span>
-            <span class="current">Kalender Mutu</span>
+            <span class="current"><?= e(getPengaturan('nav_sub_faq_kalender', 'Kalender Mutu')) ?></span>
         </div>
     </div>
 </div>

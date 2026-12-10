@@ -17,37 +17,37 @@ $chart_defaults = [
 // List of portals to manage
 $portals_def = [
     'sista' => [
-        'name'             => 'Portal SISTA',
+        'name'             => 'Portal SISTA 1.0',
         'badge'            => 'STANDAR AKADEMIK',
         'desc'             => 'Pemantauan & pelaporan siklus PPEPP, perumusan capaian, bukti dukung pelaksanaan, dan rencana tindak lanjut termonitor secara digital terintegrasi.',
         'icon'             => 'bi-mortarboard',
         'default_url'      => 'https://sista.unika.ac.id',
         'default_st'       => 'active',
-        'btn_label'        => 'Buka Portal SISTA',
+        'btn_label'        => 'Buka Portal SISTA 1.0',
         'default_cs_title' => 'Tautan Sistem SISTA Belum Dibuka',
         'default_cs_desc'  => 'Pemantauan dan pelaporan siklus PPEPP diaktifkan sesuai jadwal.',
     ],
     'spmi' => [
-        'name'             => 'Portal SPMI Kemendikti',
+        'name'             => 'Portal SPMI Kemdiktisaintek',
         'badge'            => 'PELAPORAN NASIONAL',
         'desc'             => 'Rekapitulasi dan pelaporan evaluasi pelaksanaan penjaminan mutu perguruan tinggi secara berkala kepada Kementerian Pendidikan Tinggi, Sains, dan Teknologi.',
         'icon'             => 'bi-shield-check',
         'default_url'      => 'https://spmi.kemdiktisaintek.go.id/auth/login',
         'default_st'       => 'active',
-        'btn_label'        => 'Buka Portal SPMI',
-        'default_cs_title' => 'Tautan Sistem SPMI Kemendikti Belum Dibuka',
+        'btn_label'        => 'Buka Portal SPMI Kemdiktisaintek',
+        'default_cs_title' => 'Tautan Sistem SPMI Kemdiktisaintek Belum Dibuka',
         'default_cs_desc'  => 'Pelaporan evaluasi pelaksanaan penjaminan mutu akan diaktifkan sesuai jadwal.',
     ],
     'eppepp' => [
-        'name'             => 'Portal E-PPEPP',
+        'name'             => 'Portal SISTA 2.0',
         'badge'            => 'SIKLUS MUTU PPEPP',
         'desc'             => 'Sistem informasi elektronik implementasi, evaluasi pelaksanaan, dan pengendalian tahapan siklus PPEPP secara berkesinambungan.',
         'icon'             => 'bi-arrow-repeat',
         'default_url'      => 'https://e-ppepp.unika.ac.id',
         'default_st'       => 'coming_soon',
-        'btn_label'        => 'Buka Portal E-PPEPP',
-        'default_cs_title' => 'Tautan Sistem e-PPEPP Belum Dibuka',
-        'default_cs_desc'  => 'Pelaksanaan dan evaluasi sistem e-PPEPP akan diaktifkan sesuai jadwal.',
+        'btn_label'        => 'Buka Portal SISTA 2.0',
+        'default_cs_title' => 'Tautan Portal SISTA 2.0 Belum Dibuka',
+        'default_cs_desc'  => 'Pelaksanaan dan evaluasi sistem SISTA 2.0 akan diaktifkan sesuai jadwal.',
     ]
 ];
 

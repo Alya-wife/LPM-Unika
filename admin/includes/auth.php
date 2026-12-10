@@ -268,6 +268,7 @@ $page_module_map = [
 
     // Pengaturan & Manajemen Pengguna
     'pengaturan' => 'pengaturan',
+    'pengaturan-halaman' => 'pengaturan',
     'convert-images' => 'pengaturan',
     'user-list' => 'pengaturan',
     'user-form' => 'pengaturan',

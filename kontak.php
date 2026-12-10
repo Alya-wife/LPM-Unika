@@ -38,9 +38,12 @@ require_once __DIR__ . '/includes/navbar.php';
     <div class="container position-relative">
         <div class="hero-badge mb-3">
             <span class="hero-badge-dot"></span>
-            Hubungi Kami
+            <?= e(getPengaturan('header_kontak_badge', 'Hubungi Kami')) ?>
         </div>
-        <h1 class="page-banner-title">Kontak LPM UNIKA</h1>
+        <h1 class="page-banner-title"><?= e(getPengaturan('header_kontak_title', 'Kontak Lembaga Penjaminan Mutu')) ?></h1>
+        <?php $kontak_b_sub = getPengaturan('kontak_banner_sub', ''); if ($kontak_b_sub !== ''): ?>
+        <p class="text-white-50 mt-2 mb-0" style="max-width:700px;font-size:0.95rem;line-height:1.6;"><?= e($kontak_b_sub) ?></p>
+        <?php endif; ?>
         <div class="breadcrumb-lpm">
             <a href="<?= SITE_URL ?>/">Beranda</a>
             <span>/</span>

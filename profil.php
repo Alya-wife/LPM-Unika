@@ -7,17 +7,23 @@ if (!in_array($view, ['sejarah', 'visi-misi', 'struktur'])) {
 }
 
 if ($view === 'sejarah') {
-    $page_title = 'Profil & Sejarah LPM';
-    $meta_desc = 'Profil dan Sejarah Lembaga Penjaminan Mutu UNIKA Soegijapranata – Peran katalisator budaya mutu dan rekam jejak akreditasi.';
-    $crumb_label = 'Profil & Sejarah';
+    $page_title   = getPengaturan('header_profil_sejarah_title', 'Profil & Sejarah LPM');
+    $banner_badge = getPengaturan('header_profil_sejarah_badge', getPengaturan('navbar_brand_title', 'Lembaga Penjaminan Mutu'));
+    $banner_sub   = getPengaturan('header_profil_sejarah_sub', '');
+    $meta_desc    = 'Profil dan Sejarah Lembaga Penjaminan Mutu UNIKA Soegijapranata – Peran katalisator budaya mutu dan rekam jejak akreditasi.';
+    $crumb_label  = getPengaturan('nav_sub_profil_sejarah', 'Profil & Sejarah LPM');
 } elseif ($view === 'visi-misi') {
-    $page_title = 'Visi dan Misi LPM';
-    $meta_desc = 'Visi, Misi, Tujuan, dan Tugas Pokok serta 8 Butir Fungsi LPM Universitas Katolik Soegijapranata.';
-    $crumb_label = 'Visi dan Misi';
+    $page_title   = getPengaturan('header_profil_visimisi_title', 'Visi dan Misi LPM');
+    $banner_badge = getPengaturan('header_profil_visimisi_badge', getPengaturan('navbar_brand_title', 'Lembaga Penjaminan Mutu'));
+    $banner_sub   = getPengaturan('header_profil_visimisi_sub', '');
+    $meta_desc    = 'Visi, Misi, Tujuan, dan Tugas Pokok serta 8 Butir Fungsi LPM Universitas Katolik Soegijapranata.';
+    $crumb_label  = getPengaturan('nav_sub_profil_visimisi', 'Visi dan Misi');
 } elseif ($view === 'struktur') {
-    $page_title = 'Struktur Organisasi LPM';
-    $meta_desc = 'Bagan Struktural Organisasi LPM, Susunan Personel, dan Koordinator Gugus Penjaminan Mutu (GPM) Fakultas UNIKA.';
-    $crumb_label = 'Struktur Organisasi';
+    $page_title   = getPengaturan('header_profil_struktur_title', 'Struktur Organisasi LPM');
+    $banner_badge = getPengaturan('header_profil_struktur_badge', getPengaturan('navbar_brand_title', 'Lembaga Penjaminan Mutu'));
+    $banner_sub   = getPengaturan('header_profil_struktur_sub', '');
+    $meta_desc    = 'Bagan Struktural Organisasi LPM, Susunan Personel, dan Koordinator Gugus Penjaminan Mutu (GPM) Fakultas UNIKA.';
+    $crumb_label  = getPengaturan('nav_sub_profil_struktur', 'Struktur Organisasi');
 }
 
 $db = getDB();
@@ -32,13 +38,16 @@ require_once __DIR__ . '/includes/profil-sections.php';
     <div class="container position-relative">
         <div class="hero-badge mb-3">
             <span class="hero-badge-dot"></span>
-            <?= e(getPengaturan('site_title', 'LPM UNIKA')) ?>
+            <?= e($banner_badge) ?>
         </div>
         <h1 class="page-banner-title"><?= htmlspecialchars($page_title) ?></h1>
+        <?php if ($banner_sub !== ''): ?>
+        <p class="text-white-50 mt-2 mb-0" style="max-width:700px;font-size:0.95rem;line-height:1.6;"><?= e($banner_sub) ?></p>
+        <?php endif; ?>
         <div class="breadcrumb-lpm">
             <a href="<?= SITE_URL ?>/">Beranda</a>
             <span>/</span>
-            <a href="<?= SITE_URL ?>/profil.php">Profil</a>
+            <a href="<?= SITE_URL ?>/profil.php"><?= e(getPengaturan('nav_label_profil', 'Profil')) ?></a>
             <span>/</span>
             <span class="current"><?= htmlspecialchars($crumb_label) ?></span>
         </div>
@@ -52,15 +61,15 @@ require_once __DIR__ . '/includes/profil-sections.php';
         <div class="d-flex justify-content-center flex-wrap gap-2">
             <a href="<?= SITE_URL ?>/profil.php?view=sejarah"
                 class="nav-pill-lpm <?= $view === 'sejarah' ? 'active' : 'inactive' ?>">
-                <i class="bi bi-clock-history"></i> Profil &amp; Sejarah LPM
+                <i class="bi bi-clock-history"></i> <?= e(getPengaturan('nav_sub_profil_sejarah', 'Profil & Sejarah LPM')) ?>
             </a>
             <a href="<?= SITE_URL ?>/profil.php?view=visi-misi"
                 class="nav-pill-lpm <?= $view === 'visi-misi' ? 'active' : 'inactive' ?>">
-                <i class="bi bi-compass"></i> Visi dan Misi
+                <i class="bi bi-compass"></i> <?= e(getPengaturan('nav_sub_profil_visimisi', 'Visi dan Misi')) ?>
             </a>
             <a href="<?= SITE_URL ?>/profil.php?view=struktur"
                 class="nav-pill-lpm <?= $view === 'struktur' ? 'active' : 'inactive' ?>">
-                <i class="bi bi-diagram-3"></i> Struktur Organisasi
+                <i class="bi bi-diagram-3"></i> <?= e(getPengaturan('nav_sub_profil_struktur', 'Struktur Organisasi')) ?>
             </a>
         </div>
     </div>

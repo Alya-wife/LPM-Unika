@@ -12,6 +12,84 @@ try {
     $nav_main_pages = [];
     $nav_dropdown_pages = [];
 }
+
+$nav_brand_title    = getPengaturan('navbar_brand_title', 'Lembaga Penjaminan Mutu');
+$nav_brand_subtitle = getPengaturan('navbar_brand_subtitle', 'Universitas Katolik Soegijapranata');
+
+$full_nav_catalog = getNavbarPagesCatalog(true);
+$slot_defaults    = getNavbarSlotDefaults();
+
+$dropdown_groups_config = [
+    'profil' => [
+        'id'            => 'navbarProfil',
+        'cat_key'       => 'nav_cat_profil',
+        'cat_default'   => 'Tata Kelola & Organisasi',
+        'cat_icon'      => 'bi-shield-check',
+        'menu_class'    => 'dropdown-menu whimsical-dropdown',
+        'menu_style'    => 'min-width:270px;',
+        'grid_style'    => 'grid-template-columns: 1fr;',
+        'slots'         => ['nav_slot_profil_1', 'nav_slot_profil_2', 'nav_slot_profil_3', 'nav_slot_profil_4'],
+    ],
+    'spmi' => [
+        'id'            => 'navbarSpmi',
+        'cat_key'       => 'nav_cat_spmi',
+        'cat_default'   => 'Sistem Penjaminan Mutu',
+        'cat_icon'      => 'bi-diagram-3-fill',
+        'menu_class'    => 'dropdown-menu whimsical-dropdown',
+        'menu_style'    => 'min-width:280px;',
+        'grid_style'    => 'grid-template-columns: 1fr;',
+        'slots'         => ['nav_slot_spmi_1', 'nav_slot_spmi_2', 'nav_slot_spmi_3', 'nav_slot_spmi_4'],
+    ],
+    'ami' => [
+        'id'            => 'navbarAmi',
+        'cat_key'       => 'nav_cat_ami',
+        'cat_default'   => 'Audit Mutu Internal',
+        'cat_icon'      => 'bi-shield-check',
+        'menu_class'    => 'dropdown-menu whimsical-dropdown',
+        'menu_style'    => 'min-width:300px;',
+        'grid_style'    => 'grid-template-columns: 1fr;',
+        'slots'         => ['nav_slot_ami_1', 'nav_slot_ami_2', 'nav_slot_ami_3'],
+    ],
+    'akreditasi' => [
+        'id'            => 'navbarAkreditasi',
+        'cat_key'       => 'nav_cat_akreditasi',
+        'cat_default'   => 'Status & Rekognisi Mutu',
+        'cat_icon'      => 'bi-patch-check-fill',
+        'menu_class'    => 'dropdown-menu whimsical-dropdown',
+        'menu_style'    => '',
+        'grid_style'    => '',
+        'slots'         => ['nav_slot_akred_1', 'nav_slot_akred_2', 'nav_slot_akred_3', 'nav_slot_akred_4', 'nav_slot_akred_5'],
+    ],
+    'faq' => [
+        'id'            => 'navbarFAQ',
+        'cat_key'       => 'nav_cat_faq',
+        'cat_default'   => 'Pusat Pengetahuan & Edukasi',
+        'cat_icon'      => 'bi-lightbulb-fill',
+        'menu_class'    => 'dropdown-menu whimsical-dropdown whimsical-dropdown-faq',
+        'menu_style'    => '',
+        'grid_style'    => '',
+        'slots'         => ['nav_slot_faq_1', 'nav_slot_faq_2', 'nav_slot_faq_3', 'nav_slot_faq_4', 'nav_slot_faq_5'],
+    ],
+    'layanan' => [
+        'id'            => 'navbarLayanan',
+        'cat_key'       => 'nav_cat_layanan',
+        'cat_default'   => 'Layanan & Kemitraan Mutu',
+        'cat_icon'      => 'bi-briefcase-fill',
+        'menu_class'    => 'dropdown-menu dropdown-menu-end whimsical-dropdown',
+        'menu_style'    => 'min-width:340px;',
+        'grid_style'    => 'grid-template-columns: 1fr;',
+        'slots'         => ['nav_slot_layanan_1', 'nav_slot_layanan_2', 'nav_slot_layanan_3', 'nav_slot_layanan_4', 'nav_slot_layanan_5'],
+    ],
+];
+
+// Kumpulkan slug halaman dinamis yang sudah dimasukkan ke slot navbar agar tidak tampil ganda di menu otomatis
+$assigned_dynamic_slugs = [];
+foreach ($slot_defaults as $slot_key => $default_val) {
+    $chosen = getPengaturan($slot_key, $default_val);
+    if (strpos($chosen, 'page_slug:') === 0 && isset($full_nav_catalog[$chosen]) && !empty($full_nav_catalog[$chosen]['is_ready'])) {
+        $assigned_dynamic_slugs[] = substr($chosen, 10);
+    }
+}
 ?>
 <nav id="main-navbar" class="navbar navbar-expand-xl sticky-top">
     <div class="container-fluid px-lg-4">
@@ -21,8 +99,10 @@ try {
                 <img src="<?= SITE_URL ?>/assets/images/logo-unika.png" alt="Logo UNIKA Soegijapranata" class="brand-logo-img">
             </div>
             <div class="brand-text-wrap">
-                <div class="brand-title">Lembaga Penjaminan Mutu</div>
-                <div class="brand-subtitle">Universitas Katolik Soegijapranata</div>
+                <div class="brand-title"><?= e($nav_brand_title) ?></div>
+                <?php if ($nav_brand_subtitle !== ''): ?>
+                <div class="brand-subtitle"><?= e($nav_brand_subtitle) ?></div>
+                <?php endif; ?>
             </div>
         </a>
 
@@ -31,238 +111,82 @@ try {
             <span class="navbar-toggler-icon"></span>
         </button>
 
-        <!-- Direct Navigation Items (No Dropdowns) -->
+        <!-- Navigation Items -->
         <div class="collapse navbar-collapse" id="navbarMain">
             <ul class="navbar-nav ms-auto align-items-xl-center">
-                
-                <!-- 1. Beranda -->
-                <?php if (isPageNavVisible('beranda')): ?>
+
+                <?php for ($slot_idx = 1; $slot_idx <= 7; $slot_idx++):
+                    $slot_key    = 'nav_slot_main_' . $slot_idx;
+                    $chosen_key  = getPengaturan($slot_key, $slot_defaults[$slot_key]);
+                    if ($chosen_key === '__none__' || !isset($full_nav_catalog[$chosen_key])) continue;
+                    $item = $full_nav_catalog[$chosen_key];
+                    if (empty($item['is_ready'])) continue;
+                    if (!empty($item['visibility_slug']) && !isPageNavVisible($item['visibility_slug'])) continue;
+
+                    $is_cta = ($chosen_key === 'layanan_group');
+                    $grp_name = $item['dropdown_group'] ?? '';
+                    if ($grp_name !== '' && isset($dropdown_groups_config[$grp_name])):
+                        $grp_cfg = $dropdown_groups_config[$grp_name];
+                        $sub_items = [];
+                        $any_child_active = false;
+                        foreach ($grp_cfg['slots'] as $sub_slot) {
+                            $sub_chosen = getPengaturan($sub_slot, $slot_defaults[$sub_slot] ?? '__none__');
+                            if ($sub_chosen === '__none__' || !isset($full_nav_catalog[$sub_chosen])) continue;
+                            $sub_meta = $full_nav_catalog[$sub_chosen];
+                            if (empty($sub_meta['is_ready'])) continue;
+                            $sub_active = isNavbarCatalogItemActive($sub_chosen, $current_page, $current_slug);
+                            if ($sub_active) $any_child_active = true;
+                            $sub_items[] = [
+                                'meta'   => $sub_meta,
+                                'active' => $sub_active,
+                            ];
+                        }
+                        $top_active = isNavbarCatalogItemActive($chosen_key, $current_page, $current_slug) || $any_child_active;
+                        if (!empty($sub_items)):
+                ?>
+                <li class="nav-item dropdown nav-hover-dropdown">
+                    <a class="nav-link <?= $is_cta ? 'nav-cta ' : '' ?>dropdown-toggle <?= $top_active ? 'active' : '' ?>" href="<?= e($item['url']) ?>" id="<?= e($grp_cfg['id']) ?>" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <?= e($item['nav_label']) ?>
+                    </a>
+                    <div class="<?= e($grp_cfg['menu_class']) ?>" aria-labelledby="<?= e($grp_cfg['id']) ?>"<?= $grp_cfg['menu_style'] !== '' ? ' style="' . e($grp_cfg['menu_style']) . '"' : '' ?>>
+                        <div class="whimsical-category-label">
+                            <i class="bi <?= e($grp_cfg['cat_icon']) ?>"></i> <?= e(getPengaturan($grp_cfg['cat_key'], $grp_cfg['cat_default'])) ?>
+                        </div>
+                        <div class="whimsical-grid"<?= $grp_cfg['grid_style'] !== '' ? ' style="' . e($grp_cfg['grid_style']) . '"' : '' ?>>
+                            <?php foreach ($sub_items as $si): $sm = $si['meta']; ?>
+                            <a href="<?= e($sm['url']) ?>" class="whimsical-item <?= $si['active'] ? 'active' : '' ?>">
+                                <div class="whimsical-icon-wrap"<?= !empty($sm['icon_style']) ? ' style="' . e($sm['icon_style']) . '"' : '' ?>>
+                                    <i class="bi <?= e($sm['icon']) ?>"></i>
+                                </div>
+                                <div class="whimsical-item-body">
+                                    <div class="whimsical-item-title"><?= e($sm['nav_label']) ?></div>
+                                </div>
+                            </a>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                </li>
+                <?php else: ?>
                 <li class="nav-item">
-                    <a class="nav-link <?= $current_page === 'index' ? 'active' : '' ?>" href="<?= SITE_URL ?>/">
-                        Beranda
+                    <a class="nav-link <?= $is_cta ? 'nav-cta ' : '' ?><?= $top_active ? 'active' : '' ?>" href="<?= e($item['url']) ?>">
+                        <?= e($item['nav_label']) ?>
                     </a>
                 </li>
                 <?php endif; ?>
-
-                <!-- 2. Profil (Whimsical Dropdown) -->
-                <?php if (isPageNavVisible('profil')): ?>
-                <li class="nav-item dropdown nav-hover-dropdown">
-                    <a class="nav-link dropdown-toggle <?= in_array($current_page, ['profil', 'profil-sejarah', 'visi-misi', 'struktur-organisasi']) ? 'active' : '' ?>" href="<?= SITE_URL ?>/profil.php" id="navbarProfil" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        Profil
-                    </a>
-                    <div class="dropdown-menu whimsical-dropdown" aria-labelledby="navbarProfil" style="min-width:270px;">
-                        <div class="whimsical-category-label">
-                            <i class="bi bi-shield-check"></i> Tata Kelola &amp; Organisasi
-                        </div>
-                        <div class="whimsical-grid" style="grid-template-columns: 1fr;">
-                            <a href="<?= SITE_URL ?>/profil.php?view=sejarah" class="whimsical-item <?= ($current_page === 'profil' && ($_GET['view'] ?? '') === 'sejarah') || $current_page === 'profil-sejarah' ? 'active' : '' ?>">
-                                <div class="whimsical-icon-wrap">
-                                    <i class="bi bi-clock-history"></i>
-                                </div>
-                                <div class="whimsical-item-body">
-                                    <div class="whimsical-item-title">Profil &amp; Sejarah LPM</div>
-                                </div>
-                            </a>
-                            <a href="<?= SITE_URL ?>/profil.php?view=visi-misi" class="whimsical-item <?= ($current_page === 'profil' && ($_GET['view'] ?? '') === 'visi-misi') || $current_page === 'visi-misi' ? 'active' : '' ?>">
-                                <div class="whimsical-icon-wrap">
-                                    <i class="bi bi-compass"></i>
-                                </div>
-                                <div class="whimsical-item-body">
-                                    <div class="whimsical-item-title">Visi dan Misi</div>
-                                </div>
-                            </a>
-                            <a href="<?= SITE_URL ?>/profil.php?view=struktur" class="whimsical-item <?= ($current_page === 'profil' && ($_GET['view'] ?? '') === 'struktur') || $current_page === 'struktur-organisasi' ? 'active' : '' ?>">
-                                <div class="whimsical-icon-wrap">
-                                    <i class="bi bi-diagram-3"></i>
-                                </div>
-                                <div class="whimsical-item-body">
-                                    <div class="whimsical-item-title">Struktur Organisasi</div>
-                                </div>
-                            </a>
-                        </div>
-                    </div>
-                </li>
-                <?php endif; ?>
-
-                <!-- 3. SPMI (Whimsical Dropdown) -->
-                <?php if (isPageNavVisible('spmi')): ?>
-                <li class="nav-item dropdown nav-hover-dropdown">
-                    <a class="nav-link dropdown-toggle <?= $current_page === 'spmi' ? 'active' : '' ?>" href="<?= SITE_URL ?>/spmi.php" id="navbarSpmi" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        SPMI
-                    </a>
-                    <div class="dropdown-menu whimsical-dropdown" aria-labelledby="navbarSpmi" style="min-width:280px;">
-                        <div class="whimsical-category-label">
-                            <i class="bi bi-diagram-3-fill"></i> Sistem Penjaminan Mutu
-                        </div>
-                        <div class="whimsical-grid" style="grid-template-columns: 1fr;">
-                            <a href="<?= SITE_URL ?>/spmi.php?view=mengenal" class="whimsical-item <?= ($current_page === 'spmi' && (($_GET['view'] ?? '') === 'mengenal' || (empty($_GET['view']) && !isset($_GET['kategori']) && !isset($_GET['tahun'])))) ? 'active' : '' ?>">
-                                <div class="whimsical-icon-wrap">
-                                    <i class="bi bi-info-circle-fill"></i>
-                                </div>
-                                <div class="whimsical-item-body">
-                                    <div class="whimsical-item-title">Mengenal SPMI</div>
-                                </div>
-                            </a>
-                            <a href="<?= SITE_URL ?>/spmi.php?view=ppepp" class="whimsical-item <?= ($current_page === 'spmi' && ($_GET['view'] ?? '') === 'ppepp') ? 'active' : '' ?>">
-                                <div class="whimsical-icon-wrap">
-                                    <i class="bi bi-arrow-repeat"></i>
-                                </div>
-                                <div class="whimsical-item-body">
-                                    <div class="whimsical-item-title">Siklus PPEPP</div>
-                                </div>
-                            </a>
-                            <a href="<?= SITE_URL ?>/spmi.php?view=dokumen" class="whimsical-item <?= ($current_page === 'spmi' && (($_GET['view'] ?? '') === 'dokumen' || isset($_GET['kategori']) || isset($_GET['tahun']))) ? 'active' : '' ?>">
-                                <div class="whimsical-icon-wrap">
-                                    <i class="bi bi-file-earmark-check-fill"></i>
-                                </div>
-                                <div class="whimsical-item-body">
-                                    <div class="whimsical-item-title">Dokumen SPMI</div>
-                                </div>
-                            </a>
-                        </div>
-                    </div>
-                </li>
-                <?php endif; ?>
-
-                <!-- 4. AMI (Whimsical Dropdown) -->
-                <?php if (isPageNavVisible('ami')): ?>
-                <li class="nav-item dropdown nav-hover-dropdown">
-                    <a class="nav-link dropdown-toggle <?= in_array($current_page, ['ami', 'siklus-ami', 'kalender-ami']) ? 'active' : '' ?>" href="<?= SITE_URL ?>/ami.php" id="navbarAmi" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        AMI
-                    </a>
-                    <div class="dropdown-menu whimsical-dropdown" aria-labelledby="navbarAmi" style="min-width:300px;">
-                        <div class="whimsical-category-label">
-                            <i class="bi bi-shield-check"></i> Audit Mutu Internal
-                        </div>
-                        <div class="whimsical-grid" style="grid-template-columns: 1fr;">
-                            <a href="<?= SITE_URL ?>/ami.php" class="whimsical-item <?= $current_page === 'ami' ? 'active' : '' ?>">
-                                <div class="whimsical-icon-wrap">
-                                    <i class="bi bi-info-circle-fill"></i>
-                                </div>
-                                <div class="whimsical-item-body">
-                                    <div class="whimsical-item-title">Pengantar AMI</div>
-                                </div>
-                            </a>
-                            <a href="<?= SITE_URL ?>/siklus-ami.php" class="whimsical-item <?= $current_page === 'siklus-ami' ? 'active' : '' ?>">
-                                <div class="whimsical-icon-wrap">
-                                    <i class="bi bi-arrow-repeat"></i>
-                                </div>
-                                <div class="whimsical-item-body">
-                                    <div class="whimsical-item-title">Siklus AMI</div>
-                                </div>
-                            </a>
-                        </div>
-                    </div>
-                </li>
-                <?php endif; ?>
-
-                <!-- 5. Akreditasi (Whimsical Dropdown) -->
-                <?php if (isPageNavVisible('akreditasi')): ?>
-                <li class="nav-item dropdown nav-hover-dropdown">
-                    <a class="nav-link dropdown-toggle <?= in_array($current_page, ['akreditasi', 'akreditasi-institusi', 'lembaga-akreditasi', 'pemeringkatan', 'penghargaan', 'akreditasi-prodi']) ? 'active' : '' ?>" href="<?= SITE_URL ?>/akreditasi-institusi.php" id="navbarAkreditasi" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        Akreditasi
-                    </a>
-                    <div class="dropdown-menu whimsical-dropdown" aria-labelledby="navbarAkreditasi">
-                        <div class="whimsical-category-label">
-                            <i class="bi bi-patch-check-fill"></i> Status &amp; Rekognisi Mutu
-                        </div>
-                        <div class="whimsical-grid">
-                            <a href="<?= SITE_URL ?>/akreditasi-institusi.php" class="whimsical-item <?= $current_page === 'akreditasi-institusi' ? 'active' : '' ?>">
-                                <div class="whimsical-icon-wrap">
-                                    <i class="bi bi-award-fill"></i>
-                                </div>
-                                <div class="whimsical-item-body">
-                                    <div class="whimsical-item-title">Akreditasi Institusi</div>
-                                </div>
-                            </a>
-                            <a href="<?= SITE_URL ?>/lembaga-akreditasi.php" class="whimsical-item <?= $current_page === 'lembaga-akreditasi' ? 'active' : '' ?>">
-                                <div class="whimsical-icon-wrap">
-                                    <i class="bi bi-bank2"></i>
-                                </div>
-                                <div class="whimsical-item-body">
-                                    <div class="whimsical-item-title">Lembaga Akreditasi</div>
-                                </div>
-                            </a>
-                            <a href="<?= SITE_URL ?>/pemeringkatan.php" class="whimsical-item <?= in_array($current_page, ['pemeringkatan', 'penghargaan']) ? 'active' : '' ?>">
-                                <div class="whimsical-icon-wrap">
-                                    <i class="bi bi-bar-chart-line-fill"></i>
-                                </div>
-                                <div class="whimsical-item-body">
-                                    <div class="whimsical-item-title">Pemeringkatan</div>
-                                </div>
-                            </a>
-                            <a href="<?= SITE_URL ?>/akreditasi-prodi.php" class="whimsical-item <?= $current_page === 'akreditasi-prodi' ? 'active' : '' ?>">
-                                <div class="whimsical-icon-wrap">
-                                    <i class="bi bi-mortarboard-fill"></i>
-                                </div>
-                                <div class="whimsical-item-body">
-                                    <div class="whimsical-item-title">Daftar Program Studi</div>
-                                </div>
-                            </a>
-                        </div>
-                    </div>
-                </li>
-                <?php endif; ?>
-
-                <!-- 6. FAQ & Knowledge (Whimsical Dropdown) -->
-                <?php if (isPageNavVisible('knowledge')): ?>
-                <li class="nav-item dropdown nav-hover-dropdown">
-                    <a class="nav-link dropdown-toggle <?= in_array($current_page, ['faq', 'glosarium', 'kalender-mutu', 'buletin', 'knowledge']) ? 'active' : '' ?>" href="<?= SITE_URL ?>/faq.php" id="navbarFAQ" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                        FAQ
-                    </a>
-                    <div class="dropdown-menu whimsical-dropdown whimsical-dropdown-faq" aria-labelledby="navbarFAQ">
-                        <div class="whimsical-category-label">
-                            <i class="bi bi-lightbulb-fill"></i> Pusat Pengetahuan &amp; Edukasi
-                        </div>
-                        <div class="whimsical-grid">
-                            <a href="<?= SITE_URL ?>/faq.php" class="whimsical-item <?= $current_page === 'faq' ? 'active' : '' ?>">
-                                <div class="whimsical-icon-wrap">
-                                    <i class="bi bi-question-circle-fill"></i>
-                                </div>
-                                <div class="whimsical-item-body">
-                                    <div class="whimsical-item-title">Tanya Jawab (FAQ)</div>
-                                </div>
-                            </a>
-                            <a href="<?= SITE_URL ?>/glosarium.php" class="whimsical-item <?= $current_page === 'glosarium' ? 'active' : '' ?>">
-                                <div class="whimsical-icon-wrap">
-                                    <i class="bi bi-book-fill"></i>
-                                </div>
-                                <div class="whimsical-item-body">
-                                    <div class="whimsical-item-title">Glosarium Mutu</div>
-                                </div>
-                            </a>
-                            <a href="<?= SITE_URL ?>/kalender-mutu.php" class="whimsical-item <?= $current_page === 'kalender-mutu' ? 'active' : '' ?>">
-                                <div class="whimsical-icon-wrap">
-                                    <i class="bi bi-calendar3-event-fill"></i>
-                                </div>
-                                <div class="whimsical-item-body">
-                                    <div class="whimsical-item-title">Kalender Mutu</div>
-                                </div>
-                            </a>
-                            <a href="<?= SITE_URL ?>/buletin.php" class="whimsical-item <?= $current_page === 'buletin' ? 'active' : '' ?>">
-                                <div class="whimsical-icon-wrap">
-                                    <i class="bi bi-journal-bookmark-fill"></i>
-                                </div>
-                                <div class="whimsical-item-body">
-                                    <div class="whimsical-item-title">Buletin JAMUS</div>
-                                </div>
-                            </a>
-                        </div>
-                    </div>
-                </li>
-                <?php endif; ?>
-
-                <!-- 7. Kegiatan -->
-                <?php if (isPageNavVisible('berita')): ?>
+                <?php else:
+                    $is_active = isNavbarCatalogItemActive($chosen_key, $current_page, $current_slug);
+                ?>
                 <li class="nav-item">
-                    <a class="nav-link <?= in_array($current_page, ['berita', 'berita-detail']) ? 'active' : '' ?>" href="<?= SITE_URL ?>/berita.php">
-                        Kegiatan
+                    <a class="nav-link <?= $is_cta ? 'nav-cta ' : '' ?><?= $is_active ? 'active' : '' ?>" href="<?= e($item['url']) ?>">
+                        <?= e($item['nav_label']) ?>
                     </a>
                 </li>
-                <?php endif; ?>
+                <?php endif; endfor; ?>
 
-                <!-- Direct Main Navbar Pages -->
-                <?php foreach ($nav_main_pages as $nmp): ?>
+                <!-- Direct Main Navbar Pages (otomatis jika belum dipetakan manual di atas) -->
+                <?php foreach ($nav_main_pages as $nmp):
+                    if (in_array($nmp['slug'], $assigned_dynamic_slugs, true)) continue;
+                ?>
                 <li class="nav-item">
                     <a class="nav-link <?= ($current_page === 'page' && $current_slug === $nmp['slug']) ? 'active' : '' ?>" href="<?= SITE_URL ?>/page.php?slug=<?= e($nmp['slug']) ?>">
                         <?= e($nmp['nav_label'] ?: $nmp['judul']) ?>
@@ -271,13 +195,18 @@ try {
                 <?php endforeach; ?>
 
                 <!-- Dropdown Custom Pages -->
-                <?php if (!empty($nav_dropdown_pages)): ?>
+                <?php
+                $visible_dropdown_pages = array_filter($nav_dropdown_pages, static function ($ndp) use ($assigned_dynamic_slugs) {
+                    return !in_array($ndp['slug'], $assigned_dynamic_slugs, true);
+                });
+                ?>
+                <?php if (!empty($visible_dropdown_pages)): ?>
                 <li class="nav-item dropdown">
                     <a class="nav-link dropdown-toggle <?= $current_page === 'page' ? 'active' : '' ?>" href="#" id="navbarCustomPages" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                         Lainnya
                     </a>
                     <ul class="dropdown-menu dropdown-menu-end shadow-sm" aria-labelledby="navbarCustomPages" style="border-radius:10px;border:1px solid var(--border);padding:0.5rem;">
-                        <?php foreach ($nav_dropdown_pages as $ndp): ?>
+                        <?php foreach ($visible_dropdown_pages as $ndp): ?>
                         <li>
                             <a class="dropdown-item py-2 px-3 <?= ($current_page === 'page' && $current_slug === $ndp['slug']) ? 'active font-weight-bold' : '' ?>" href="<?= SITE_URL ?>/page.php?slug=<?= e($ndp['slug']) ?>" style="border-radius:6px;font-size:0.85rem;">
                                 <?= e($ndp['nav_label'] ?: $ndp['judul']) ?>
@@ -288,62 +217,75 @@ try {
                 </li>
                 <?php endif; ?>
 
-                <!-- 8. Layanan & Feedback (Whimsical Dropdown CTA) -->
-                <?php if (isPageNavVisible('layanan')): ?>
+                <!-- Slot 8: CTA Akhir (Layanan atau halaman pilihan) -->
+                <?php
+                $slot8_key    = 'nav_slot_main_8';
+                $chosen_8     = getPengaturan($slot8_key, $slot_defaults[$slot8_key]);
+                if ($chosen_8 !== '__none__' && isset($full_nav_catalog[$chosen_8])):
+                    $item8 = $full_nav_catalog[$chosen_8];
+                    $can_show_8 = !empty($item8['is_ready']) && (empty($item8['visibility_slug']) || isPageNavVisible($item8['visibility_slug']));
+                    if ($can_show_8):
+                        $grp8 = $item8['dropdown_group'] ?? '';
+                        if ($grp8 !== '' && isset($dropdown_groups_config[$grp8])):
+                            $grp_cfg = $dropdown_groups_config[$grp8];
+                            $sub_items_8 = [];
+                            $any_child_active_8 = false;
+                            foreach ($grp_cfg['slots'] as $sub_slot) {
+                                $sub_chosen = getPengaturan($sub_slot, $slot_defaults[$sub_slot] ?? '__none__');
+                                if ($sub_chosen === '__none__' || !isset($full_nav_catalog[$sub_chosen])) continue;
+                                $sub_meta = $full_nav_catalog[$sub_chosen];
+                                if (empty($sub_meta['is_ready'])) continue;
+                                $sub_active = isNavbarCatalogItemActive($sub_chosen, $current_page, $current_slug);
+                                if ($sub_active) $any_child_active_8 = true;
+                                $sub_items_8[] = [
+                                    'meta'   => $sub_meta,
+                                    'active' => $sub_active,
+                                ];
+                            }
+                            $top_active_8 = isNavbarCatalogItemActive($chosen_8, $current_page, $current_slug) || $any_child_active_8;
+                            if (!empty($sub_items_8)):
+                ?>
                 <li class="nav-item dropdown nav-hover-dropdown">
-                    <a class="nav-link nav-cta dropdown-toggle <?= in_array($current_page, ['layanan', 'kunjungan', 'pelatihan-eksternal', 'pelatihan', 'survei-kepuasan', 'feedback-kunjungan', 'kritik-saran', 'evaluasi-kinerja']) ? 'active' : '' ?>" href="<?= SITE_URL ?>/layanan.php" id="navbarLayanan" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    <a class="nav-link nav-cta dropdown-toggle <?= $top_active_8 ? 'active' : '' ?>" href="<?= e($item8['url']) ?>" id="<?= e($grp_cfg['id']) ?>_cta" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" width="14" height="14" style="margin-right:4px;vertical-align:-1px;">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 0 1 .865-.501 48.172 48.172 0 0 0 3.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0 0 12 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018Z" />
                         </svg>
-                        Layanan
+                        <?= e($item8['nav_label']) ?>
                     </a>
-                    <div class="dropdown-menu dropdown-menu-end whimsical-dropdown" aria-labelledby="navbarLayanan" style="min-width:340px;">
+                    <div class="dropdown-menu dropdown-menu-end whimsical-dropdown" aria-labelledby="<?= e($grp_cfg['id']) ?>_cta" style="<?= e($grp_cfg['menu_style'] ?: 'min-width:340px;') ?>">
                         <div class="whimsical-category-label">
-                            <i class="bi bi-briefcase-fill"></i> Layanan &amp; Kemitraan Mutu
+                            <i class="bi <?= e($grp_cfg['cat_icon']) ?>"></i> <?= e(getPengaturan($grp_cfg['cat_key'], $grp_cfg['cat_default'])) ?>
                         </div>
-                        <div class="whimsical-grid" style="grid-template-columns: 1fr;">
-                            <!-- Sub Menu 1: Info Pelatihan -->
-                            <a href="<?= SITE_URL ?>/pelatihan.php" class="whimsical-item <?= in_array($current_page, ['pelatihan-eksternal', 'pelatihan']) ? 'active' : '' ?>">
-                                <div class="whimsical-icon-wrap" style="background:rgba(124,58,237,0.12);color:#7C3AED;">
-                                    <i class="bi bi-mortarboard-fill"></i>
+                        <div class="whimsical-grid"<?= $grp_cfg['grid_style'] !== '' ? ' style="' . e($grp_cfg['grid_style']) . '"' : '' ?>>
+                            <?php foreach ($sub_items_8 as $si): $sm = $si['meta']; ?>
+                            <a href="<?= e($sm['url']) ?>" class="whimsical-item <?= $si['active'] ? 'active' : '' ?>">
+                                <div class="whimsical-icon-wrap"<?= !empty($sm['icon_style']) ? ' style="' . e($sm['icon_style']) . '"' : '' ?>>
+                                    <i class="bi <?= e($sm['icon']) ?>"></i>
                                 </div>
                                 <div class="whimsical-item-body">
-                                    <div class="whimsical-item-title">Info Pelatihan</div>
+                                    <div class="whimsical-item-title"><?= e($sm['nav_label']) ?></div>
                                 </div>
                             </a>
-                            <!-- Sub Menu 2: Kunjungan Studi Banding -->
-                            <a href="<?= SITE_URL ?>/kunjungan.php" class="whimsical-item <?= in_array($current_page, ['kunjungan']) ? 'active' : '' ?>">
-                                <div class="whimsical-icon-wrap" style="background:rgba(2,132,199,0.12);color:#0284C7;">
-                                    <i class="bi bi-building-fill-check"></i>
-                                </div>
-                                <div class="whimsical-item-body">
-                                    <div class="whimsical-item-title">Kunjungan Studi Banding</div>
-                                </div>
-                            </a>
-                            <!-- Sub Menu 3: Survey Kepuasan Layanan LPM -->
-                            <a href="<?= SITE_URL ?>/survei-kepuasan.php" class="whimsical-item <?= in_array($current_page, ['survei-kepuasan', 'feedback-kunjungan', 'kritik-saran']) ? 'active' : '' ?>">
-                                <div class="whimsical-icon-wrap" style="background:rgba(16,185,129,0.12);color:#059669;">
-                                    <i class="bi bi-emoji-smile-fill"></i>
-                                </div>
-                                <div class="whimsical-item-body">
-                                    <div class="whimsical-item-title">Survey Kepuasan Layanan LPM</div>
-                                </div>
-                            </a>
-                            <!-- Sub Menu 4: Evaluasi Kinerja (Hanya jika diaktifkan admin) -->
-                            <?php if (getPengaturan('evaluasi_kinerja_aktif', '1') == '1'): ?>
-                            <a href="<?= SITE_URL ?>/evaluasi-kinerja.php" class="whimsical-item <?= $current_page === 'evaluasi-kinerja' ? 'active' : '' ?>">
-                                <div class="whimsical-icon-wrap" style="background:rgba(106,27,154,0.12);color:var(--purple);">
-                                    <i class="bi bi-person-check-fill"></i>
-                                </div>
-                                <div class="whimsical-item-body">
-                                    <div class="whimsical-item-title">Evaluasi Kinerja</div>
-                                </div>
-                            </a>
-                            <?php endif; ?>
+                            <?php endforeach; ?>
                         </div>
                     </div>
                 </li>
+                <?php else: ?>
+                <li class="nav-item">
+                    <a class="nav-link nav-cta <?= $top_active_8 ? 'active' : '' ?>" href="<?= e($item8['url']) ?>">
+                        <?= e($item8['nav_label']) ?>
+                    </a>
+                </li>
                 <?php endif; ?>
+                <?php else:
+                    $is_active_8 = isNavbarCatalogItemActive($chosen_8, $current_page, $current_slug);
+                ?>
+                <li class="nav-item">
+                    <a class="nav-link nav-cta <?= $is_active_8 ? 'active' : '' ?>" href="<?= e($item8['url']) ?>">
+                        <?= e($item8['nav_label']) ?>
+                    </a>
+                </li>
+                <?php endif; endif; endif; ?>
 
             </ul>
         </div>
@@ -364,4 +306,3 @@ try {
     </div>
 </div>
 <?php endif; ?>
-

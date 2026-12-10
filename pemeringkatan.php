@@ -276,18 +276,18 @@ require_once __DIR__ . '/includes/navbar.php';
     <div class="container position-relative">
         <div class="hero-badge mb-3">
             <span class="hero-badge-dot"></span>
-            Rekognisi &amp; Prestasi Mutu
+            <?= e(getPengaturan('header_pemeringkatan_badge', 'Rekognisi & Prestasi Mutu')) ?>
         </div>
-        <h1 class="page-banner-title">Pemeringkatan Universitas &amp; Jurusan</h1>
+        <h1 class="page-banner-title"><?= e(getPengaturan('header_pemeringkatan_title', 'Pemeringkatan Universitas & Jurusan')) ?></h1>
         <p class="text-white-50 mt-2 mb-0" style="max-width:760px;font-size:0.95rem;line-height:1.6;">
-            Capaian peringkat resmi dan rekognisi mutu <strong>Universitas Katolik Soegijapranata (SCU)</strong> dari lembaga pemeringkat independen bereputasi pada skala <strong>Internasional</strong>, <strong>Nasional</strong>, dan <strong>Lokal</strong>.
+            <?= e(getPengaturan('header_pemeringkatan_sub', 'Capaian peringkat resmi dan rekognisi mutu Universitas Katolik Soegijapranata (SCU) dari lembaga pemeringkat independen bereputasi pada skala Internasional, Nasional, dan Lokal.')) ?>
         </p>
         <div class="breadcrumb-lpm">
             <a href="<?= SITE_URL ?>/">Beranda</a>
             <span>/</span>
-            <a href="<?= SITE_URL ?>/akreditasi-institusi.php">Akreditasi</a>
+            <a href="<?= SITE_URL ?>/akreditasi-institusi.php"><?= e(getPengaturan('nav_label_akreditasi', 'Akreditasi')) ?></a>
             <span>/</span>
-            <span class="current">Pemeringkatan</span>
+            <span class="current"><?= e(getPengaturan('nav_sub_akred_pemeringkatan', 'Pemeringkatan')) ?></span>
         </div>
     </div>
 </div>

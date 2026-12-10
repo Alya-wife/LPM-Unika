@@ -442,7 +442,7 @@ try {
 // Pelatihan Settings
 $pelatihan_hero_title     = getPengaturan('pelatihan_hero_title', 'Info Pelatihan Lembaga Penjaminan Mutu');
 $pelatihan_hero_desc      = getPengaturan('pelatihan_hero_desc', 'Program Pelatihan, Bimbingan Teknis, Sertifikasi Auditor Mutu Internal (AMI), dan Klinik Akreditasi Perguruan Tinggi Mitra');
-$pelatihan_narasi_lengkap = getPengaturan('pelatihan_narasi_lengkap', 'Lembaga Penjaminan Mutu (LPM) Universitas Katolik Soegijapranata berkomitmen mengawal dan menumbuhkan budaya mutu pendidikan tinggi yang unggul, berkelanjutan, dan berdaya saing global.');
+$pelatihan_narasi_lengkap = getPengaturan('pelatihan_narasi_lengkap', "Lembaga Penjaminan Mutu (LPM) Universitas Katolik Soegijapranata berkomitmen mengawal dan menumbuhkan budaya mutu pendidikan tinggi yang unggul, berkelanjutan, dan berdaya saing global.\n\nSelaras dengan regulasi Permendiktisaintek No. 39 Tahun 2025 sebagaimana telah diubah dengan Permendiktisaintek No. 10 Tahun 2026 tentang Penjaminan Mutu Pendidikan Tinggi serta standar instrumen akreditasi terkini.");
 $pelatihan_email          = getPengaturan('pelatihan_email_kontak', 'lpm@unika.ac.id');
 $pelatihan_telepon        = getPengaturan('pelatihan_telepon', '(024) 8441555 Ext. 1473');
 $pelatihan_jam            = getPengaturan('pelatihan_jam_layanan', 'Senin – Jumat (08:00 – 15:30 WIB)');

@@ -688,5 +688,9 @@ if (file_exists(__DIR__ . '/setup_evaluasi_kinerja_tables.php')) {
     include_once __DIR__ . '/setup_evaluasi_kinerja_tables.php';
 }
 
+// 18. Revisi Konten Web LPM & Skema Multi-Periode Akreditasi
+ensureLpmRevision2026Schema($db, true);
+echo "Applied LPM revision 2026 & multi-periode accreditation schema.\n";
+
 echo "All migrations finished successfully!\n";
 

@@ -42,15 +42,18 @@ require_once __DIR__ . '/includes/navbar.php';
     <div class="container position-relative">
         <div class="hero-badge mb-3">
             <span class="hero-badge-dot"></span>
-            Publikasi Berkala LPM UNIKA
+            <?= e(getPengaturan('header_buletin_badge', 'Publikasi Berkala LPM')) ?>
         </div>
-        <h1 class="page-banner-title">Arsip Buletin JAMUS</h1>
+        <h1 class="page-banner-title"><?= e(getPengaturan('header_buletin_title', 'Arsip Buletin JAMUS')) ?></h1>
+        <?php $b_hdr_sub = getPengaturan('header_buletin_sub', ''); if ($b_hdr_sub !== ''): ?>
+        <p class="text-white-50 mt-2 mb-0" style="max-width:700px;font-size:0.95rem;line-height:1.6;"><?= e($b_hdr_sub) ?></p>
+        <?php endif; ?>
         <div class="breadcrumb-lpm">
             <a href="<?= SITE_URL ?>/">Beranda</a>
             <span>/</span>
-            <a href="<?= SITE_URL ?>/knowledge.php">Knowledge</a>
+            <a href="<?= SITE_URL ?>/faq.php">Knowledge</a>
             <span>/</span>
-            <span class="current">Buletin JAMUS</span>
+            <span class="current"><?= e(getPengaturan('nav_sub_faq_buletin', 'Buletin JAMUS')) ?></span>
         </div>
     </div>
 </div>
@@ -60,8 +63,8 @@ require_once __DIR__ . '/includes/navbar.php';
     <div class="container">
         <div class="row align-items-center g-4">
             <div class="col-md-8">
-                <p style="font-size:1rem;color:rgba(255,255,255,0.92);line-height:1.75;margin:0;">
-                    <strong style="color:#FBBF24;">Buletin Jaminan Mutu Universitas (JAMUS)</strong> merupakan publikasi berkala Lembaga Penjaminan Mutu yang menyajikan perkembangan SPMI, best practice program studi, laporan AMI, serta opini mutakhir dari pemerhati mutu di UNIKA Soegijapranata.
+                <p style="font-size:1rem;color:rgba(255,255,255,0.94);line-height:1.75;margin:0;">
+                    <?= nl2br(e(getPengaturan('buletin_intro_text', 'Temukan beragam informasi, wawasan, dan inspirasi seputar penjaminan mutu melalui koleksi Buletin JAMUS. Jelajahi setiap edisi berdasarkan tahun terbit untuk mengikuti perkembangan, praktik baik, dan upaya peningkatan mutu di Universitas Katolik Soegijapranata.'))) ?>
                 </p>
             </div>
             <div class="col-md-4 text-md-end">
@@ -495,9 +498,9 @@ require_once __DIR__ . '/includes/navbar.php';
                 </svg>
                 Perpustakaan Digital Mutu
             </span>
-            <h2 class="section-title">Rak Pengarsipan Buletin JAMUS</h2>
+            <h2 class="section-title"><?= e(getPengaturan('buletin_section_title', 'Arsip Buletin JAMUS')) ?></h2>
             <p class="section-desc mx-auto">
-                Koleksi buletin penjaminan mutu yang disusun rapi di atas rak buku per tahun terbit. Pilih rak tertentu untuk memfokuskan bacaan atau jelajahi seluruh koleksi.
+                <?= nl2br(e(getPengaturan('buletin_section_desc', 'Pilih tahun terbit untuk memfokuskan koleksi atau jelajahi seluruh edisi Buletin JAMUS Universitas Katolik Soegijapranata.'))) ?>
             </p>
 
             <!-- Instant Filter Pills (Tanpa Reload / Tanpa Loncat Scroll) -->

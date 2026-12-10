@@ -454,13 +454,18 @@ function getDB(): PDO {
                 try {
                     $dsnFallback = "mysql:host=127.0.0.1;port=3306;dbname=" . DB_NAME . ";charset=" . DB_CHARSET;
                     $pdo = new PDO($dsnFallback, DB_USER, DB_PASS, $options);
-                    return $pdo;
                 } catch (PDOException $e2) {
                     die(json_encode(['error' => 'Database connection failed: ' . $e2->getMessage()]));
                 }
+            } else {
+                die(json_encode(['error' => 'Database connection failed: ' . $e->getMessage()]));
             }
-            die(json_encode(['error' => 'Database connection failed: ' . $e->getMessage()]));
         }
+    }
+    static $schema_checked = false;
+    if (!$schema_checked && $pdo !== null) {
+        $schema_checked = true;
+        ensureLpmRevision2026Schema($pdo);
     }
     return $pdo;
 }
@@ -1919,3 +1924,768 @@ function saveCapaianMutuItems(array $items): bool {
 
     return true;
 }
+
+/**
+ * Menurunkan label periode tahun akademik (misal 2024/2025) dari No SK, nama file, atau masa berlaku.
+ */
+function deriveAkreditasiPeriodeFromData(?string $no_sk, ?string $file_sk = '', ?string $file_cert = '', ?string $masa_berlaku = ''): string {
+    $no_sk = (string)$no_sk;
+    if (preg_match_all('/\b(20\d{2})\b/', $no_sk, $m) && !empty($m[1])) {
+        $yr = (int)end($m[1]);
+        return $yr . '/' . ($yr + 1);
+    }
+    $filesCombined = (string)$file_sk . ' ' . (string)$file_cert;
+    if (preg_match('/(20\d{2})/', $filesCombined, $m)) {
+        $yr = (int)$m[1];
+        return $yr . '/' . ($yr + 1);
+    }
+    if (!empty($masa_berlaku) && $masa_berlaku !== '0000-00-00' && preg_match('/^(20\d{2})-/', $masa_berlaku, $m)) {
+        $yr = max(2015, (int)$m[1] - 5);
+        return $yr . '/' . ($yr + 1);
+    }
+    $now = (int)date('Y');
+    return $now . '/' . ($now + 1);
+}
+
+/**
+ * Inisialisasi skema multi-periode akreditasi & migrasi non-destruktif revisi konten web LPM.
+ */
+function ensureLpmRevision2026Schema(PDO $db, bool $force = false): void {
+    try {
+        if (!$force) {
+            $chk = $db->prepare("SELECT nilai FROM pengaturan WHERE kunci = 'lpm_rev_2026_12_v1' LIMIT 1");
+            $chk->execute();
+            if ($chk->fetchColumn() === '1') {
+                return;
+            }
+        }
+
+        // 1. Tabel Multi-Periode SK & Sertifikat Program Studi
+        $db->exec("
+            CREATE TABLE IF NOT EXISTS `akreditasi_prodi_periode` (
+                `id` INT AUTO_INCREMENT PRIMARY KEY,
+                `prodi_id` INT NOT NULL,
+                `periode` VARCHAR(50) NOT NULL,
+                `peringkat` VARCHAR(50) DEFAULT NULL,
+                `lembaga` VARCHAR(100) DEFAULT NULL,
+                `no_sk` VARCHAR(150) DEFAULT NULL,
+                `masa_berlaku` DATE DEFAULT NULL,
+                `file_sk` VARCHAR(255) DEFAULT NULL,
+                `file_sertifikat` VARCHAR(255) DEFAULT NULL,
+                `urutan` INT NOT NULL DEFAULT 1,
+                `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX `idx_prodi_id` (`prodi_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ");
+
+        // 2. Tabel Multi-Periode SK & Sertifikat Akreditasi Institusi
+        $db->exec("
+            CREATE TABLE IF NOT EXISTS `akreditasi_institusi_periode` (
+                `id` INT AUTO_INCREMENT PRIMARY KEY,
+                `periode` VARCHAR(50) NOT NULL,
+                `peringkat` VARCHAR(50) DEFAULT 'UNGGUL',
+                `no_sk` VARCHAR(150) DEFAULT NULL,
+                `masa_berlaku` DATE DEFAULT NULL,
+                `file_sk` VARCHAR(255) DEFAULT NULL,
+                `file_sertifikat` VARCHAR(255) DEFAULT NULL,
+                `urutan` INT NOT NULL DEFAULT 1,
+                `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ");
+
+        // 3. Seed otomatis akreditasi_prodi_periode dari data akreditasi_prodi yang sudah ada
+        $prodiRows = $db->query("SELECT * FROM akreditasi_prodi ORDER BY id ASC")->fetchAll(PDO::FETCH_ASSOC);
+        $chkPer = $db->prepare("SELECT COUNT(*) FROM akreditasi_prodi_periode WHERE prodi_id = ?");
+        $insPer = $db->prepare("
+            INSERT INTO akreditasi_prodi_periode
+            (prodi_id, periode, peringkat, lembaga, no_sk, masa_berlaku, file_sk, file_sertifikat, urutan)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)
+        ");
+        foreach ($prodiRows as $pr) {
+            $hasSk = trim((string)($pr['file_sk'] ?? '')) !== '';
+            $hasCert = trim((string)($pr['file_sertifikat'] ?? '')) !== '';
+            if (!$hasSk && !$hasCert) continue;
+            $chkPer->execute([$pr['id']]);
+            if ((int)$chkPer->fetchColumn() === 0) {
+                $periode = deriveAkreditasiPeriodeFromData($pr['no_sk'] ?? '', $pr['file_sk'] ?? '', $pr['file_sertifikat'] ?? '', $pr['masa_berlaku'] ?? '');
+                $mb = (!empty($pr['masa_berlaku']) && $pr['masa_berlaku'] !== '0000-00-00') ? $pr['masa_berlaku'] : null;
+                $insPer->execute([
+                    $pr['id'],
+                    $periode,
+                    $pr['peringkat'] ?? '',
+                    $pr['lembaga'] ?? '',
+                    $pr['no_sk'] ?? '',
+                    $mb,
+                    $pr['file_sk'] ?? '',
+                    $pr['file_sertifikat'] ?? ''
+                ]);
+            }
+        }
+
+        // 4. Seed otomatis akreditasi_institusi_periode dari pengaturan lama
+        $instCount = (int)$db->query("SELECT COUNT(*) FROM akreditasi_institusi_periode")->fetchColumn();
+        if ($instCount === 0) {
+            $getSettingRaw = function(string $k, string $def = '') use ($db): string {
+                $st = $db->prepare("SELECT nilai FROM pengaturan WHERE kunci = ? LIMIT 1");
+                $st->execute([$k]);
+                $v = $st->fetchColumn();
+                return ($v !== false && $v !== null && $v !== '') ? (string)$v : $def;
+            };
+            $inst_cert = $getSettingRaw('akred_institusi_file', '2023_Sertifikat_Akreditasi_ISK_AIPT_UNIKA_Unggul.pdf');
+            $inst_sk_f = $getSettingRaw('akred_institusi_sk_file', '2023_SK_Akreditasi_ISK_AIPT_UNIKA_Unggul.pdf');
+            $inst_per  = $getSettingRaw('akred_institusi_peringkat', 'UNGGUL');
+            $inst_sk   = $getSettingRaw('akred_institusi_sk', '');
+            $inst_mb   = $getSettingRaw('akred_institusi_masa_berlaku', '2028-12-31');
+            if ($inst_cert !== '' || $inst_sk_f !== '') {
+                $periode_inst = deriveAkreditasiPeriodeFromData($inst_sk, $inst_sk_f, $inst_cert, $inst_mb);
+                $mb_inst = (!empty($inst_mb) && $inst_mb !== '0000-00-00') ? $inst_mb : null;
+                $db->prepare("
+                    INSERT INTO akreditasi_institusi_periode (periode, peringkat, no_sk, masa_berlaku, file_sk, file_sertifikat, urutan)
+                    VALUES (?, ?, ?, ?, ?, ?, 1)
+                ")->execute([$periode_inst, $inst_per, $inst_sk, $mb_inst, $inst_sk_f, $inst_cert]);
+            }
+        }
+
+        // 5. Migrasi non-destruktif pengaturan konten & header sesuai dokumen revisi LPM
+        $upsertSetting = $db->prepare("INSERT INTO pengaturan (kunci, nilai) VALUES (?, ?) ON DUPLICATE KEY UPDATE nilai = VALUES(nilai)");
+        $selSetting    = $db->prepare("SELECT nilai FROM pengaturan WHERE kunci = ? LIMIT 1");
+
+        $migrateSettingIfDefault = function(string $kunci, array $oldDefaults, string $newValue) use ($selSetting, $upsertSetting) {
+            $selSetting->execute([$kunci]);
+            $row = $selSetting->fetch(PDO::FETCH_ASSOC);
+            if ($row === false) {
+                $upsertSetting->execute([$kunci, $newValue]);
+                return;
+            }
+            $curNorm = str_replace("\r\n", "\n", trim((string)$row['nilai']));
+            if ($curNorm === '') {
+                $upsertSetting->execute([$kunci, $newValue]);
+                return;
+            }
+            foreach ($oldDefaults as $old) {
+                if ($curNorm === str_replace("\r\n", "\n", trim($old))) {
+                    $upsertSetting->execute([$kunci, $newValue]);
+                    return;
+                }
+            }
+        };
+
+        // Footer & Identitas Lembaga
+        $migrateSettingIfDefault('site_title', ['LPM UNIKA'], 'Lembaga Penjaminan Mutu');
+        $migrateSettingIfDefault('footer_brand_title', ['LPM UNIKA'], 'Lembaga Penjaminan Mutu');
+        $migrateSettingIfDefault('footer_brand_subtitle', [], 'Universitas Katolik Soegijapranata');
+        $migrateSettingIfDefault('footer_copyright', [], 'Lembaga Penjaminan Mutu Universitas Katolik Soegijapranata. All rights reserved.');
+
+        // Portal SISTA 1.0, SPMI Kemdiktisaintek, SISTA 2.0
+        $migrateSettingIfDefault('portal_sista_name', ['Portal SISTA'], 'Portal SISTA 1.0');
+        $migrateSettingIfDefault('portal_spmi_name', ['Portal SPMI Kemendikti'], 'Portal SPMI Kemdiktisaintek');
+        $migrateSettingIfDefault('portal_eppepp_name', ['Portal E-PPEPP'], 'Portal SISTA 2.0');
+        $migrateSettingIfDefault('portal_eppepp_cs_title', ['Tautan Sistem e-PPEPP Belum Dibuka'], 'Tautan Portal SISTA 2.0 Belum Dibuka');
+        $migrateSettingIfDefault('portal_eppepp_cs_desc', ['Pelaksanaan dan evaluasi sistem e-PPEPP akan diaktifkan sesuai jadwal.'], 'Pelaksanaan dan evaluasi sistem SISTA 2.0 akan diaktifkan sesuai jadwal.');
+
+        // Mengenal SPMI
+        $newSpmiIntro = "Sistem Penjaminan Mutu Internal (SPMI) merupakan suatu sistem yang dikembangkan dan dilaksanakan secara mandiri oleh perguruan tinggi untuk menjamin dan meningkatkan mutu penyelenggaraan pendidikan tinggi secara terencana, sistematis, dan berkelanjutan.\n\nSPMI dilaksanakan melalui siklus PPEPP yang meliputi Penetapan, Pelaksanaan, Evaluasi, Pengendalian, dan Peningkatan Standar Pendidikan Tinggi. Siklus ini menjadi landasan bagi seluruh unit kerja, fakultas, dan program studi dalam memastikan bahwa penyelenggaraan pendidikan tinggi telah memenuhi standar yang ditetapkan serta terus ditingkatkan sesuai dengan perkembangan dan kebutuhan institusi.\n\nMelalui penerapan SPMI, Universitas Katolik Soegijapranata membangun komitmen bersama untuk mewujudkan tata kelola perguruan tinggi yang bermutu, akuntabel, dan berorientasi pada perbaikan berkelanjutan.";
+        $migrateSettingIfDefault('spmi_intro_title', ['Mengenal SPMI di UNIKA'], 'Mengenal SPMI di Universitas Katolik Soegijapranata');
+        $migrateSettingIfDefault('spmi_intro_text', [
+            'Sistem Penjaminan Mutu Internal (SPMI) merupakan kegiatan sistemik penjaminan mutu pendidikan tinggi oleh UNIKA Soegijapranata untuk mengawal dan meningkatkan mutu pendidikan tinggi secara berencana dan berkelanjutan.',
+            'Sistem Penjaminan Mutu Internal (SPMI) Universitas Katolik Soegijapranata merupakan kegiatan sistemik penjaminan mutu pendidikan tinggi yang dilaksanakan secara mandiri oleh universitas untuk mengendalikan dan meningkatkan penyelenggaraan pendidikan tinggi secara berencana dan berkelanjutan.'
+        ], $newSpmiIntro);
+        $migrateSettingIfDefault('spmi_intro_quote', [], 'SPMI bukan sekadar kewajiban memenuhi standar, melainkan komitmen bersama untuk membangun budaya mutu dan mewujudkan keunggulan institusi secara berkelanjutan.');
+        $migrateSettingIfDefault('spmi_tujuan_title', [], 'Tujuan Pokok SPMI');
+        $migrateSettingIfDefault('spmi_tujuan_intro', [], 'Tujuan pokok SPMI meliputi:');
+        $migrateSettingIfDefault('spmi_tujuan_items', [
+            'Memelihara dan meningkatkan mutu pendidikan tinggi secara berkelanjutan (continuous improvement).'
+        ], "Menjamin pemenuhan standar mutu, yaitu memastikan seluruh penyelenggaraan pendidikan tinggi, baik akademik maupun nonakademik, dilaksanakan sesuai standar yang telah ditetapkan.\nMeningkatkan mutu secara berkelanjutan, melalui pelaksanaan siklus PPEPP (Penetapan, Pelaksanaan, Evaluasi, Pengendalian, dan Peningkatan).\nMembangun budaya mutu, dengan menumbuhkan kesadaran dan tanggung jawab seluruh sivitas akademika serta unit kerja terhadap mutu.\nMendorong pencapaian visi dan misi perguruan tinggi, melalui penyelenggaraan tridharma perguruan tinggi dan tata kelola institusi yang bermutu.\nMempersiapkan perguruan tinggi menghadapi akreditasi, melalui pengelolaan mutu yang sistematis, terdokumentasi, dan berbasis bukti.");
+        $migrateSettingIfDefault('spmi_regulasi_title', [], 'Landasan Regulasi');
+        $migrateSettingIfDefault('spmi_regulasi_items', [
+            'UU No. 12/2012 tentang Pendidikan Tinggi dan Permendikbudristek No. 53/2023.'
+        ], "Undang-Undang Nomor 12 Tahun 2012 tentang Pendidikan Tinggi.\nPeraturan Menteri Pendidikan Tinggi, Sains, dan Teknologi Nomor 39 Tahun 2025 tentang Penjaminan Mutu Pendidikan Tinggi sebagaimana telah diubah dengan Permendiktisaintek Nomor 10 Tahun 2026.");
+        $migrateSettingIfDefault('spmi_regulasi_closing', [], 'Melalui landasan regulasi tersebut, Universitas mengembangkan SPMI berdasarkan siklus PPEPP dengan memperhatikan Standar Nasional Pendidikan Tinggi dan standar pendidikan tinggi yang ditetapkan oleh Universitas sesuai visi, misi, dan karakteristik institusi.');
+
+        // Mengenal AMI
+        $migrateSettingIfDefault('header_ami_title', ['Pengantar Audit Mutu Internal (AMI)'], 'Mengenal Audit Mutu Internal (AMI)');
+        $migrateSettingIfDefault('nav_sub_ami_mengenal', ['Pengantar AMI'], 'Mengenal AMI');
+        $migrateSettingIfDefault('ami_intro_title', [], 'Tentang Audit Mutu Internal (AMI)');
+        $migrateSettingIfDefault('ami_intro_text', [
+            'Audit Mutu Internal (AMI) Universitas Katolik Soegijapranata merupakan proses pengujian yang sistematik, mandiri, dan terdokumentasi untuk memastikan bahwa pelaksanaan penjaminan mutu di seluruh Program Studi dan Unit Kerja telah sesuai dengan Standar SPMI UNIKA.',
+            'Audit Mutu Internal (AMI) di lingkungan Universitas Katolik Soegijapranata diselenggarakan secara periodik setiap tahun akademik oleh auditor internal bersertifikasi.'
+        ], "Audit Mutu Internal (AMI) Universitas Katolik Soegijapranata merupakan proses evaluasi yang sistematis, independen, objektif, dan terdokumentasi untuk menilai kesesuaian serta efektivitas pelaksanaan Sistem Penjaminan Mutu Internal (SPMI) pada Program Studi, Fakultas, dan Unit Kerja berdasarkan standar mutu yang telah ditetapkan oleh Universitas.\n\nAMI merupakan bagian penting dari siklus PPEPP, khususnya dalam memastikan bahwa standar yang telah ditetapkan tidak hanya dilaksanakan, tetapi juga dievaluasi efektivitasnya dan ditindaklanjuti melalui upaya pengendalian serta peningkatan mutu secara berkelanjutan.");
+        $migrateSettingIfDefault('ami_intro_desc2', [
+            'AMI bukan kegiatan mencari kesalahan (audit kepatuhan semata), melainkan proses kolaboratif untuk mengidentifikasi potensi peningkatan mutu (opportunity for improvement), mitigasi risiko akademik, dan kesiapan akreditasi eksternal.'
+        ], 'AMI tidak dimaksudkan semata-mata untuk menemukan ketidaksesuaian atau kesalahan, melainkan menjadi sarana evaluasi dan perbaikan bersama (continuous improvement). Melalui proses audit, Universitas dapat mengidentifikasi kekuatan, menemukan area yang memerlukan perbaikan (opportunities for improvement), menilai efektivitas pengendalian risiko, serta memperoleh gambaran mengenai kesiapan Program Studi dan Unit Kerja dalam menghadapi akreditasi eksternal.');
+        $migrateSettingIfDefault('ami_prinsip_judul', ['Prinsip Kerja AMI'], 'Prinsip Kerja Audit Mutu Internal (AMI)');
+        $migrateSettingIfDefault('ami_prinsip_intro', [], "Audit Mutu Internal (AMI) dilaksanakan berdasarkan prinsip-prinsip yang menjamin proses audit berjalan secara profesional, objektif, independen, dan sistematis. Prinsip-prinsip ini menjadi pedoman bagi auditor dalam melaksanakan tugasnya serta bagi auditee dalam memahami dan berpartisipasi aktif selama proses audit.\n\nDalam pelaksanaannya, AMI tidak hanya berfokus pada penilaian kesesuaian terhadap standar mutu yang telah ditetapkan, tetapi juga mengevaluasi efektivitas penerapannya, mengidentifikasi risiko, serta menemukan peluang peningkatan mutu. Oleh karena itu, proses audit dilakukan melalui komunikasi yang terbuka dan konstruktif dengan tetap berlandaskan bukti yang dapat dipertanggungjawabkan.\n\nPrinsip kerja AMI meliputi:");
+        $migrateSettingIfDefault('ami_prinsip_text', [
+            'Objektif, profesional, independen, berbasis bukti (evidence-based), dan berorientasi solusi.'
+        ], "Independensi: Audit dilaksanakan secara mandiri dan bebas dari konflik kepentingan sehingga auditor dapat memberikan penilaian tanpa dipengaruhi kepentingan pribadi maupun pihak tertentu.\nObjektivitas: Setiap penilaian dan kesimpulan didasarkan pada fakta serta kondisi aktual, bukan asumsi, persepsi, atau pendapat subjektif.\nBerbasis Bukti: Setiap temuan dan kesimpulan audit harus didukung oleh bukti yang relevan, valid, memadai, dan dapat diverifikasi.\nSistematis dan Terencana: Audit dilaksanakan berdasarkan tahapan, kriteria, instrumen, dan prosedur yang jelas serta terdokumentasi.\nProfesional dan Berintegritas: Auditor melaksanakan tugas dengan kompetensi, tanggung jawab, kejujuran, kehati-hatian profesional, serta menjaga kerahasiaan informasi.\nBerorientasi pada Perbaikan Berkelanjutan: Hasil audit digunakan untuk mengidentifikasi ketidaksesuaian, risiko, dan peluang perbaikan sebagai dasar pengendalian dan peningkatan mutu.\nKomunikatif dan Konstruktif: Audit dilaksanakan melalui dialog dan komunikasi terbuka antara auditor dan auditee untuk membangun pemahaman bersama serta merumuskan langkah perbaikan yang tepat.");
+        $migrateSettingIfDefault('ami_prinsip_closing', [], 'Dengan menerapkan prinsip-prinsip tersebut, AMI diharapkan tidak hanya menjadi mekanisme evaluasi pemenuhan standar, tetapi juga menjadi instrumen strategis dalam membangun budaya mutu, memperkuat tata kelola, dan mendorong peningkatan kinerja seluruh Program Studi, Fakultas, dan Unit Kerja di lingkungan Universitas Katolik Soegijapranata.');
+        $migrateSettingIfDefault('ami_sasaran_judul', ['Sasaran Audit'], 'Sasaran Audit Mutu Internal (AMI)');
+        $migrateSettingIfDefault('ami_sasaran_intro', [], "Sasaran Audit Mutu Internal (AMI) mencakup seluruh aspek penyelenggaraan pendidikan tinggi, baik akademik maupun nonakademik, pada Program Studi, Fakultas, dan Unit Kerja di lingkungan Universitas Katolik Soegijapranata.\n\nAMI bertujuan memastikan bahwa standar mutu yang telah ditetapkan tidak hanya terdokumentasi, tetapi benar-benar dilaksanakan, dievaluasi, dan ditingkatkan secara berkelanjutan.\n\nSecara umum, sasaran AMI meliputi:");
+        $migrateSettingIfDefault('ami_sasaran_text', [
+            'Seluruh Fakultas, Program Studi, Lembaga Penelitian, Pengabdian, dan Unit Pelaksana Teknis.'
+        ], "Pemenuhan Standar Mutu: Kesesuaian pelaksanaan kegiatan dengan SN Dikti dan Standar Pendidikan Tinggi yang ditetapkan Universitas.\nPelaksanaan Tridharma: Keterlaksanaan dan ketercapaian mutu pendidikan, penelitian, dan pengabdian kepada masyarakat.\nTata Kelola: Efektivitas pengelolaan dan pencapaian sasaran kinerja Fakultas, Program Studi, dan Unit Kerja.\nImplementasi SPMI: Konsistensi pelaksanaan siklus PPEPP.\nPengelolaan Risiko: Identifikasi, mitigasi, dan pengendalian risiko yang memengaruhi pencapaian sasaran mutu.\nTindak Lanjut Perbaikan: Efektivitas penyelesaian temuan audit dan pelaksanaan peningkatan mutu.");
+
+        // Buletin JAMUS
+        $migrateSettingIfDefault('buletin_section_title', ['Rak Pengarsipan Buletin JAMUS'], 'Arsip Buletin JAMUS');
+        $migrateSettingIfDefault('buletin_intro_text', [], 'Temukan beragam informasi, wawasan, dan inspirasi seputar penjaminan mutu melalui koleksi Buletin JAMUS. Jelajahi setiap edisi berdasarkan tahun terbit untuk mengikuti perkembangan, praktik baik, dan upaya peningkatan mutu di Universitas Katolik Soegijapranata.');
+        $migrateSettingIfDefault('buletin_section_desc', [], 'Pilih tahun terbit untuk memfokuskan koleksi atau jelajahi seluruh edisi Buletin JAMUS Universitas Katolik Soegijapranata.');
+
+        // Menu Layanan & Regulasi Permendiktisaintek (menggantikan Permendikbud)
+        $selSetting->execute(['pelatihan_narasi_lengkap']);
+        $pelNarasi = $selSetting->fetchColumn();
+        if ($pelNarasi !== false && is_string($pelNarasi) && stripos($pelNarasi, 'Permendikbud') !== false) {
+            $pelUpdated = str_replace(
+                ['Permendikbudristek No. 53 Tahun 2023', 'Permendikbudristek Nomor 53 Tahun 2023', 'Permendikbudristek No. 53/2023', 'Permendikbudristek', 'Permendikbud'],
+                ['Permendiktisaintek No. 39 Tahun 2025 sebagaimana telah diubah dengan Permendiktisaintek No. 10 Tahun 2026', 'Permendiktisaintek Nomor 39 Tahun 2025 sebagaimana telah diubah dengan Permendiktisaintek Nomor 10 Tahun 2026', 'Permendiktisaintek No. 39 Tahun 2025 & No. 10 Tahun 2026', 'Permendiktisaintek', 'Permendiktisaintek'],
+                $pelNarasi
+            );
+            $upsertSetting->execute(['pelatihan_narasi_lengkap', $pelUpdated]);
+        }
+
+        // Bersihkan referensi Permendikbud di tabel layanan / glosarium / dokumen siklus AMI
+        try {
+            $db->exec("UPDATE glosarium SET kategori = 'Permendiktisaintek' WHERE kategori IN ('Permendikbud', 'Permendikbudristek')");
+            $db->exec("UPDATE glosarium SET sumber = 'Permendiktisaintek No. 39/2025' WHERE sumber IN ('Permendikbud', 'Permendikbudristek')");
+        } catch (Exception $e) {}
+        foreach (['layanan_pelatihan' => ['deskripsi', 'materi_pokok'], 'layanan_faq' => ['pertanyaan', 'jawaban'], 'layanan_keunggulan' => ['deskripsi'], 'layanan_alur' => ['deskripsi']] as $tbl => $cols) {
+            try {
+                foreach ($cols as $col) {
+                    $db->exec("UPDATE `$tbl` SET `$col` = REPLACE(REPLACE(REPLACE(`$col`, 'Permendikbudristek No. 53 Tahun 2023', 'Permendiktisaintek No. 39 Tahun 2025 sebagaimana telah diubah dengan Permendiktisaintek No. 10 Tahun 2026'), 'Permendikbudristek', 'Permendiktisaintek'), 'Permendikbud', 'Permendiktisaintek') WHERE `$col` LIKE '%Permendikbud%'");
+                }
+            } catch (Exception $e) {}
+        }
+
+        // Perbarui blocks_json pada pages untuk spmi jika masih menggunakan teks default lama
+        try {
+            $spmiRow = $db->query("SELECT blocks_json FROM pages WHERE slug = 'spmi' LIMIT 1")->fetchColumn();
+            if ($spmiRow) {
+                $blocks = json_decode($spmiRow, true);
+                if (is_array($blocks)) {
+                    $changed = false;
+                    foreach ($blocks as &$blk) {
+                        if (($blk['type'] ?? '') === 'spmi_pengantar') {
+                            if (($blk['title'] ?? '') === 'Mengenal SPMI di UNIKA') {
+                                $blk['title'] = 'Mengenal SPMI di Universitas Katolik Soegijapranata';
+                                $changed = true;
+                            }
+                            if (strpos($blk['subtitle'] ?? '', 'kegiatan sistemik penjaminan mutu pendidikan tinggi yang dilaksanakan secara mandiri') !== false) {
+                                $blk['subtitle'] = $newSpmiIntro;
+                                $changed = true;
+                            }
+                        }
+                    }
+                    unset($blk);
+                    if ($changed) {
+                        $db->prepare("UPDATE pages SET blocks_json = ? WHERE slug = 'spmi'")->execute([json_encode($blocks, JSON_UNESCAPED_UNICODE)]);
+                    }
+                }
+            }
+        } catch (Exception $e) {}
+
+        // Tandai migrasi selesai
+        $upsertSetting->execute(['lpm_rev_2026_12_v1', '1']);
+    } catch (Exception $e) {
+        // Jangan gagalkan bootstrap aplikasi bila tabel belum siap sepenuhnya
+    }
+}
+
+/**
+ * Cek apakah halaman target untuk pilihan menu navbar berstatus publish / siap ditampilkan.
+ */
+function isNavbarTargetPagePublished(string $slugOrFile): bool {
+    $rec = findPageRecord($slugOrFile);
+    if (!$rec) {
+        return true;
+    }
+    return ($rec['status'] ?? 'publish') === 'publish';
+}
+
+/**
+ * Katalog seluruh halaman & grup dropdown yang siap dipilih sebagai item Bar Navigasi Atas / Sub-Menu.
+ */
+function getNavbarPagesCatalog(bool $includeDrafts = false): array {
+    $site = defined('SITE_URL') ? SITE_URL : '';
+
+    $items = [
+        // 1. Menu Utama & Grup Dropdown
+        'beranda' => [
+            'group'           => 'Menu Utama & Grup Dropdown',
+            'nav_label'       => 'Beranda',
+            'option_label'    => 'Beranda (Halaman Utama)',
+            'url'             => $site . '/',
+            'icon'            => 'bi-house-door-fill',
+            'visibility_slug' => 'beranda',
+            'is_ready'        => isNavbarTargetPagePublished('beranda'),
+        ],
+        'profil' => [
+            'group'           => 'Menu Utama & Grup Dropdown',
+            'nav_label'       => 'Profil',
+            'option_label'    => 'Profil (Menu Dropdown Profil)',
+            'url'             => $site . '/profil.php',
+            'icon'            => 'bi-building',
+            'dropdown_group'  => 'profil',
+            'visibility_slug' => 'profil',
+            'is_ready'        => isNavbarTargetPagePublished('profil'),
+        ],
+        'spmi' => [
+            'group'           => 'Menu Utama & Grup Dropdown',
+            'nav_label'       => 'SPMI',
+            'option_label'    => 'SPMI (Menu Dropdown SPMI)',
+            'url'             => $site . '/spmi.php',
+            'icon'            => 'bi-diagram-3-fill',
+            'dropdown_group'  => 'spmi',
+            'visibility_slug' => 'spmi',
+            'is_ready'        => isNavbarTargetPagePublished('spmi'),
+        ],
+        'ami' => [
+            'group'           => 'Menu Utama & Grup Dropdown',
+            'nav_label'       => 'AMI',
+            'option_label'    => 'AMI (Menu Dropdown AMI)',
+            'url'             => $site . '/ami.php',
+            'icon'            => 'bi-shield-check',
+            'dropdown_group'  => 'ami',
+            'visibility_slug' => 'ami',
+            'is_ready'        => isNavbarTargetPagePublished('ami'),
+        ],
+        'akreditasi' => [
+            'group'           => 'Menu Utama & Grup Dropdown',
+            'nav_label'       => 'Akreditasi',
+            'option_label'    => 'Akreditasi (Menu Dropdown Akreditasi)',
+            'url'             => $site . '/akreditasi-institusi.php',
+            'icon'            => 'bi-patch-check-fill',
+            'dropdown_group'  => 'akreditasi',
+            'visibility_slug' => 'akreditasi',
+            'is_ready'        => isNavbarTargetPagePublished('akreditasi'),
+        ],
+        'faq_group' => [
+            'group'           => 'Menu Utama & Grup Dropdown',
+            'nav_label'       => 'FAQ',
+            'option_label'    => 'FAQ (Menu Dropdown FAQ & Edukasi)',
+            'url'             => $site . '/faq.php',
+            'icon'            => 'bi-lightbulb-fill',
+            'dropdown_group'  => 'faq',
+            'visibility_slug' => 'knowledge',
+            'is_ready'        => isNavbarTargetPagePublished('knowledge'),
+        ],
+        'berita' => [
+            'group'           => 'Menu Utama & Grup Dropdown',
+            'nav_label'       => 'Kegiatan',
+            'option_label'    => 'Kegiatan (Berita & Agenda)',
+            'url'             => $site . '/berita.php',
+            'icon'            => 'bi-newspaper',
+            'visibility_slug' => 'berita',
+            'is_ready'        => isNavbarTargetPagePublished('berita'),
+        ],
+        'layanan_group' => [
+            'group'           => 'Menu Utama & Grup Dropdown',
+            'nav_label'       => 'Layanan',
+            'option_label'    => 'Layanan (Menu Dropdown Layanan)',
+            'url'             => $site . '/layanan.php',
+            'icon'            => 'bi-chat-dots-fill',
+            'dropdown_group'  => 'layanan',
+            'visibility_slug' => 'layanan',
+            'is_ready'        => isNavbarTargetPagePublished('layanan'),
+        ],
+
+        // 2. Halaman Profil
+        'profil_sejarah' => [
+            'group'        => 'Halaman Profil',
+            'nav_label'    => 'Profil & Sejarah LPM',
+            'option_label' => 'Profil & Sejarah LPM',
+            'url'          => $site . '/profil.php?view=sejarah',
+            'icon'         => 'bi-clock-history',
+            'is_ready'     => isNavbarTargetPagePublished('profil'),
+        ],
+        'profil_visimisi' => [
+            'group'        => 'Halaman Profil',
+            'nav_label'    => 'Visi dan Misi',
+            'option_label' => 'Visi dan Misi',
+            'url'          => $site . '/profil.php?view=visi-misi',
+            'icon'         => 'bi-compass',
+            'is_ready'     => isNavbarTargetPagePublished('profil'),
+        ],
+        'profil_struktur' => [
+            'group'        => 'Halaman Profil',
+            'nav_label'    => 'Struktur Organisasi',
+            'option_label' => 'Struktur Organisasi',
+            'url'          => $site . '/profil.php?view=struktur',
+            'icon'         => 'bi-diagram-3',
+            'is_ready'     => isNavbarTargetPagePublished('profil'),
+        ],
+
+        // 3. Halaman SPMI
+        'spmi_mengenal' => [
+            'group'        => 'Halaman SPMI',
+            'nav_label'    => 'Mengenal SPMI',
+            'option_label' => 'Mengenal SPMI',
+            'url'          => $site . '/spmi.php?view=mengenal',
+            'icon'         => 'bi-info-circle-fill',
+            'is_ready'     => isNavbarTargetPagePublished('spmi'),
+        ],
+        'spmi_ppepp' => [
+            'group'        => 'Halaman SPMI',
+            'nav_label'    => 'Siklus PPEPP',
+            'option_label' => 'Siklus PPEPP',
+            'url'          => $site . '/spmi.php?view=ppepp',
+            'icon'         => 'bi-arrow-repeat',
+            'is_ready'     => isNavbarTargetPagePublished('spmi'),
+        ],
+        'spmi_dokumen' => [
+            'group'        => 'Halaman SPMI',
+            'nav_label'    => 'Dokumen SPMI',
+            'option_label' => 'Dokumen SPMI',
+            'url'          => $site . '/spmi.php?view=dokumen',
+            'icon'         => 'bi-file-earmark-check-fill',
+            'is_ready'     => isNavbarTargetPagePublished('spmi'),
+        ],
+
+        // 4. Halaman AMI
+        'ami_mengenal' => [
+            'group'        => 'Halaman AMI',
+            'nav_label'    => 'Mengenal AMI',
+            'option_label' => 'Mengenal AMI',
+            'url'          => $site . '/ami.php',
+            'icon'         => 'bi-info-circle-fill',
+            'is_ready'     => isNavbarTargetPagePublished('ami'),
+        ],
+        'ami_siklus' => [
+            'group'        => 'Halaman AMI',
+            'nav_label'    => 'Siklus AMI',
+            'option_label' => 'Siklus AMI',
+            'url'          => $site . '/siklus-ami.php',
+            'icon'         => 'bi-arrow-repeat',
+            'is_ready'     => isNavbarTargetPagePublished('ami'),
+        ],
+        'kalender_ami' => [
+            'group'        => 'Halaman AMI',
+            'nav_label'    => 'Kalender AMI',
+            'option_label' => 'Kalender AMI',
+            'url'          => $site . '/kalender-ami.php',
+            'icon'         => 'bi-calendar-check-fill',
+            'is_ready'     => isNavbarTargetPagePublished('ami'),
+        ],
+
+        // 5. Halaman Akreditasi & Pemeringkatan
+        'akred_institusi' => [
+            'group'        => 'Halaman Akreditasi & Pemeringkatan',
+            'nav_label'    => 'Akreditasi Institusi',
+            'option_label' => 'Akreditasi Institusi',
+            'url'          => $site . '/akreditasi-institusi.php',
+            'icon'         => 'bi-award-fill',
+            'is_ready'     => isNavbarTargetPagePublished('akreditasi'),
+        ],
+        'akred_lembaga' => [
+            'group'        => 'Halaman Akreditasi & Pemeringkatan',
+            'nav_label'    => 'Lembaga Akreditasi',
+            'option_label' => 'Lembaga Akreditasi',
+            'url'          => $site . '/lembaga-akreditasi.php',
+            'icon'         => 'bi-bank2',
+            'is_ready'     => isNavbarTargetPagePublished('akreditasi'),
+        ],
+        'akred_pemeringkatan' => [
+            'group'        => 'Halaman Akreditasi & Pemeringkatan',
+            'nav_label'    => 'Pemeringkatan',
+            'option_label' => 'Pemeringkatan',
+            'url'          => $site . '/pemeringkatan.php',
+            'icon'         => 'bi-bar-chart-line-fill',
+            'is_ready'     => isNavbarTargetPagePublished('akreditasi'),
+        ],
+        'akred_prodi' => [
+            'group'        => 'Halaman Akreditasi & Pemeringkatan',
+            'nav_label'    => 'Daftar Program Studi',
+            'option_label' => 'Daftar Program Studi',
+            'url'          => $site . '/akreditasi-prodi.php',
+            'icon'         => 'bi-mortarboard-fill',
+            'is_ready'     => isNavbarTargetPagePublished('akreditasi'),
+        ],
+        'penghargaan' => [
+            'group'        => 'Halaman Akreditasi & Pemeringkatan',
+            'nav_label'    => 'Capaian & Penghargaan',
+            'option_label' => 'Capaian & Penghargaan',
+            'url'          => $site . '/penghargaan.php',
+            'icon'         => 'bi-trophy-fill',
+            'is_ready'     => isNavbarTargetPagePublished('akreditasi'),
+        ],
+
+        // 6. Halaman FAQ & Pusat Pengetahuan
+        'faq_main' => [
+            'group'        => 'Halaman FAQ & Pusat Pengetahuan',
+            'nav_label'    => 'Tanya Jawab (FAQ)',
+            'option_label' => 'Tanya Jawab (FAQ)',
+            'url'          => $site . '/faq.php',
+            'icon'         => 'bi-question-circle-fill',
+            'is_ready'     => isNavbarTargetPagePublished('knowledge'),
+        ],
+        'glosarium' => [
+            'group'        => 'Halaman FAQ & Pusat Pengetahuan',
+            'nav_label'    => 'Glosarium Mutu',
+            'option_label' => 'Glosarium Mutu',
+            'url'          => $site . '/glosarium.php',
+            'icon'         => 'bi-book-fill',
+            'is_ready'     => isNavbarTargetPagePublished('knowledge'),
+        ],
+        'kalender_mutu' => [
+            'group'        => 'Halaman FAQ & Pusat Pengetahuan',
+            'nav_label'    => 'Kalender Mutu',
+            'option_label' => 'Kalender Mutu',
+            'url'          => $site . '/kalender-mutu.php',
+            'icon'         => 'bi-calendar3-event-fill',
+            'is_ready'     => isNavbarTargetPagePublished('knowledge'),
+        ],
+        'buletin' => [
+            'group'        => 'Halaman FAQ & Pusat Pengetahuan',
+            'nav_label'    => 'Buletin JAMUS',
+            'option_label' => 'Buletin JAMUS',
+            'url'          => $site . '/buletin.php',
+            'icon'         => 'bi-journal-bookmark-fill',
+            'is_ready'     => isNavbarTargetPagePublished('knowledge'),
+        ],
+        'knowledge_hub' => [
+            'group'        => 'Halaman FAQ & Pusat Pengetahuan',
+            'nav_label'    => 'Knowledge Center',
+            'option_label' => 'Knowledge Center',
+            'url'          => $site . '/knowledge.php',
+            'icon'         => 'bi-collection-fill',
+            'is_ready'     => isNavbarTargetPagePublished('knowledge'),
+        ],
+
+        // 7. Halaman Layanan
+        'layanan_pelatihan' => [
+            'group'        => 'Halaman Layanan',
+            'nav_label'    => 'Info Pelatihan',
+            'option_label' => 'Info Pelatihan',
+            'url'          => $site . '/pelatihan.php',
+            'icon'         => 'bi-mortarboard-fill',
+            'icon_style'   => 'background:rgba(124,58,237,0.12);color:#7C3AED;',
+            'is_ready'     => isNavbarTargetPagePublished('layanan'),
+        ],
+        'layanan_kunjungan' => [
+            'group'        => 'Halaman Layanan',
+            'nav_label'    => 'Kunjungan Studi Banding',
+            'option_label' => 'Kunjungan Studi Banding',
+            'url'          => $site . '/kunjungan.php',
+            'icon'         => 'bi-building-fill-check',
+            'icon_style'   => 'background:rgba(2,132,199,0.12);color:#0284C7;',
+            'is_ready'     => isNavbarTargetPagePublished('layanan'),
+        ],
+        'layanan_survei' => [
+            'group'        => 'Halaman Layanan',
+            'nav_label'    => 'Survey Kepuasan Layanan LPM',
+            'option_label' => 'Survey Kepuasan Layanan LPM',
+            'url'          => $site . '/survei-kepuasan.php',
+            'icon'         => 'bi-emoji-smile-fill',
+            'icon_style'   => 'background:rgba(16,185,129,0.12);color:#059669;',
+            'is_ready'     => isNavbarTargetPagePublished('layanan'),
+        ],
+        'layanan_evaluasi' => [
+            'group'        => 'Halaman Layanan',
+            'nav_label'    => 'Evaluasi Kinerja',
+            'option_label' => 'Evaluasi Kinerja',
+            'url'          => $site . '/evaluasi-kinerja.php',
+            'icon'         => 'bi-person-check-fill',
+            'icon_style'   => 'background:rgba(106,27,154,0.12);color:var(--purple);',
+            'is_ready'     => isNavbarTargetPagePublished('layanan') && getPengaturan('evaluasi_kinerja_aktif', '1') == '1',
+        ],
+        'layanan_kritik' => [
+            'group'        => 'Halaman Layanan',
+            'nav_label'    => 'Kritik & Saran',
+            'option_label' => 'Kritik & Saran',
+            'url'          => $site . '/layanan.php',
+            'icon'         => 'bi-chat-left-text-fill',
+            'is_ready'     => isNavbarTargetPagePublished('layanan'),
+        ],
+
+        // 8. Halaman Lainnya (Siap Ditampilkan)
+        'mutu_data' => [
+            'group'        => 'Halaman Lainnya (Siap Ditampilkan)',
+            'nav_label'    => 'Mutu & Data Statistik',
+            'option_label' => 'Mutu & Data Statistik',
+            'url'          => $site . '/mutu-data.php',
+            'icon'         => 'bi-graph-up-arrow',
+            'is_ready'     => isNavbarTargetPagePublished('mutu-data'),
+        ],
+        'dokumen_pusat' => [
+            'group'        => 'Halaman Lainnya (Siap Ditampilkan)',
+            'nav_label'    => 'Dokumen Mutu & Regulasi',
+            'option_label' => 'Dokumen Mutu & Regulasi',
+            'url'          => $site . '/dokumen.php',
+            'icon'         => 'bi-folder2-open',
+            'is_ready'     => isNavbarTargetPagePublished('dokumen'),
+        ],
+        'kontak' => [
+            'group'        => 'Halaman Lainnya (Siap Ditampilkan)',
+            'nav_label'    => 'Kontak LPM',
+            'option_label' => 'Kontak LPM',
+            'url'          => $site . '/kontak.php',
+            'icon'         => 'bi-telephone-fill',
+            'is_ready'     => isNavbarTargetPagePublished('kontak'),
+        ],
+    ];
+
+    // 9. Halaman Dinamis Tambahan dari tabel pages
+    try {
+        $db = getDB();
+        $dynStmt = $db->query("SELECT id, judul, slug, nav_label, status FROM pages WHERE (custom_url IS NULL OR custom_url = '') ORDER BY urutan ASC, judul ASC");
+        while ($drow = $dynStmt->fetch(PDO::FETCH_ASSOC)) {
+            $slug = trim((string)($drow['slug'] ?? ''));
+            if ($slug === '') continue;
+            $label = trim((string)($drow['nav_label'] ?: $drow['judul']));
+            $items['page_slug:' . $slug] = [
+                'group'        => 'Halaman Dinamis Tambahan',
+                'nav_label'    => $label,
+                'option_label' => $label . ' (/page.php?slug=' . $slug . ')',
+                'url'          => $site . '/page.php?slug=' . urlencode($slug),
+                'icon'         => 'bi-file-earmark-richtext',
+                'slug'         => $slug,
+                'is_ready'     => (($drow['status'] ?? 'publish') === 'publish'),
+            ];
+        }
+    } catch (Exception $e) {}
+
+    if (!$includeDrafts) {
+        return array_filter($items, static function ($item) {
+            return !empty($item['is_ready']);
+        });
+    }
+    return $items;
+}
+
+/**
+ * Nilai default slot Menu Utama & Sub-Menu Bar Navigasi Atas.
+ */
+function getNavbarSlotDefaults(): array {
+    return [
+        // 8 Slot Menu Utama
+        'nav_slot_main_1' => 'beranda',
+        'nav_slot_main_2' => 'profil',
+        'nav_slot_main_3' => 'spmi',
+        'nav_slot_main_4' => 'ami',
+        'nav_slot_main_5' => 'akreditasi',
+        'nav_slot_main_6' => 'faq_group',
+        'nav_slot_main_7' => 'berita',
+        'nav_slot_main_8' => 'layanan_group',
+
+        // Sub-Menu Profil (4 slot)
+        'nav_slot_profil_1' => 'profil_sejarah',
+        'nav_slot_profil_2' => 'profil_visimisi',
+        'nav_slot_profil_3' => 'profil_struktur',
+        'nav_slot_profil_4' => '__none__',
+
+        // Sub-Menu SPMI (4 slot)
+        'nav_slot_spmi_1' => 'spmi_mengenal',
+        'nav_slot_spmi_2' => 'spmi_ppepp',
+        'nav_slot_spmi_3' => 'spmi_dokumen',
+        'nav_slot_spmi_4' => '__none__',
+
+        // Sub-Menu AMI (3 slot)
+        'nav_slot_ami_1' => 'ami_mengenal',
+        'nav_slot_ami_2' => 'ami_siklus',
+        'nav_slot_ami_3' => '__none__',
+
+        // Sub-Menu Akreditasi (5 slot)
+        'nav_slot_akred_1' => 'akred_institusi',
+        'nav_slot_akred_2' => 'akred_lembaga',
+        'nav_slot_akred_3' => 'akred_pemeringkatan',
+        'nav_slot_akred_4' => 'akred_prodi',
+        'nav_slot_akred_5' => '__none__',
+
+        // Sub-Menu FAQ (5 slot)
+        'nav_slot_faq_1' => 'faq_main',
+        'nav_slot_faq_2' => 'glosarium',
+        'nav_slot_faq_3' => 'kalender_mutu',
+        'nav_slot_faq_4' => 'buletin',
+        'nav_slot_faq_5' => '__none__',
+
+        // Sub-Menu Layanan (5 slot)
+        'nav_slot_layanan_1' => 'layanan_pelatihan',
+        'nav_slot_layanan_2' => 'layanan_kunjungan',
+        'nav_slot_layanan_3' => 'layanan_survei',
+        'nav_slot_layanan_4' => 'layanan_evaluasi',
+        'nav_slot_layanan_5' => '__none__',
+    ];
+}
+
+/**
+ * Cek apakah item katalog navbar sedang aktif berdasarkan script & query parameter saat ini.
+ */
+function isNavbarCatalogItemActive(string $key, string $current_page, string $current_slug = ''): bool {
+    $view = $_GET['view'] ?? '';
+    switch ($key) {
+        case 'beranda':
+            return $current_page === 'index';
+        case 'profil':
+            return in_array($current_page, ['profil', 'profil-sejarah', 'visi-misi', 'struktur-organisasi'], true);
+        case 'profil_sejarah':
+            return ($current_page === 'profil' && $view === 'sejarah') || $current_page === 'profil-sejarah';
+        case 'profil_visimisi':
+            return ($current_page === 'profil' && $view === 'visi-misi') || $current_page === 'visi-misi';
+        case 'profil_struktur':
+            return ($current_page === 'profil' && $view === 'struktur') || $current_page === 'struktur-organisasi';
+        case 'spmi':
+            return $current_page === 'spmi';
+        case 'spmi_mengenal':
+            return $current_page === 'spmi' && ($view === 'mengenal' || ($view === '' && !isset($_GET['kategori']) && !isset($_GET['tahun'])));
+        case 'spmi_ppepp':
+            return $current_page === 'spmi' && $view === 'ppepp';
+        case 'spmi_dokumen':
+            return $current_page === 'spmi' && ($view === 'dokumen' || isset($_GET['kategori']) || isset($_GET['tahun']));
+        case 'ami':
+            return in_array($current_page, ['ami', 'siklus-ami', 'kalender-ami'], true);
+        case 'ami_mengenal':
+            return $current_page === 'ami';
+        case 'ami_siklus':
+            return $current_page === 'siklus-ami';
+        case 'kalender_ami':
+            return $current_page === 'kalender-ami';
+        case 'akreditasi':
+            return in_array($current_page, ['akreditasi', 'akreditasi-institusi', 'lembaga-akreditasi', 'pemeringkatan', 'penghargaan', 'akreditasi-prodi'], true);
+        case 'akred_institusi':
+            return $current_page === 'akreditasi-institusi';
+        case 'akred_lembaga':
+            return $current_page === 'lembaga-akreditasi';
+        case 'akred_pemeringkatan':
+            return in_array($current_page, ['pemeringkatan', 'penghargaan'], true);
+        case 'akred_prodi':
+            return $current_page === 'akreditasi-prodi';
+        case 'penghargaan':
+            return $current_page === 'penghargaan';
+        case 'faq_group':
+            return in_array($current_page, ['faq', 'glosarium', 'kalender-mutu', 'buletin', 'knowledge'], true);
+        case 'faq_main':
+            return $current_page === 'faq';
+        case 'glosarium':
+            return $current_page === 'glosarium';
+        case 'kalender_mutu':
+            return $current_page === 'kalender-mutu';
+        case 'buletin':
+            return $current_page === 'buletin';
+        case 'knowledge_hub':
+            return $current_page === 'knowledge';
+        case 'berita':
+            return in_array($current_page, ['berita', 'berita-detail'], true);
+        case 'layanan_group':
+            return in_array($current_page, ['layanan', 'kunjungan', 'pelatihan-eksternal', 'pelatihan', 'survei-kepuasan', 'feedback-kunjungan', 'kritik-saran', 'evaluasi-kinerja'], true);
+        case 'layanan_pelatihan':
+            return in_array($current_page, ['pelatihan-eksternal', 'pelatihan'], true);
+        case 'layanan_kunjungan':
+            return $current_page === 'kunjungan' || ($current_page === 'layanan' && ($_GET['tab'] ?? '') === 'kunjungan');
+        case 'layanan_survei':
+            return in_array($current_page, ['survei-kepuasan', 'feedback-kunjungan', 'kritik-saran'], true);
+        case 'layanan_evaluasi':
+            return $current_page === 'evaluasi-kinerja';
+        case 'layanan_kritik':
+            return $current_page === 'layanan' && ($_GET['tab'] ?? '') !== 'kunjungan';
+        case 'mutu_data':
+            return $current_page === 'mutu-data';
+        case 'dokumen_pusat':
+            return $current_page === 'dokumen';
+        case 'kontak':
+            return $current_page === 'kontak';
+    }
+    if (strpos($key, 'page_slug:') === 0) {
+        $targetSlug = substr($key, 10);
+        return $current_page === 'page' && $current_slug === $targetSlug;
+    }
+    return false;
+}
+

@@ -278,11 +278,11 @@ require_once __DIR__ . '/includes/navbar.php';
 <div class="page-banner" style="background:linear-gradient(135deg, var(--navy) 0%, #152238 60%, var(--purple) 100%);">
     <div class="container position-relative">
         <div class="d-inline-flex align-items-center gap-2 px-3 py-1 mb-2 rounded-pill" style="background:rgba(255,255,255,0.12);color:var(--gold);font-size:0.8rem;font-weight:600;letter-spacing:0.5px;">
-            <i class="bi bi-shield-check"></i> INTERNAL PENJAMINAN MUTU
+            <i class="bi bi-shield-check"></i> <?= e(getPengaturan('header_evaluasi_badge', 'INTERNAL PENJAMINAN MUTU')) ?>
         </div>
-        <h1 class="page-banner-title">Evaluasi Kinerja Personel LPM</h1>
+        <h1 class="page-banner-title"><?= e(getPengaturan('header_evaluasi_title', 'Evaluasi Kinerja Personel LPM')) ?></h1>
         <p class="text-white-50 mb-0" style="max-width:680px;font-size:0.95rem;">
-            Universitas Katolik Soegijapranata &bull; Periode Evaluasi: <strong>Tahun Akademik <?= e($tahun_akademik) ?></strong>
+            <?= e(getPengaturan('header_evaluasi_sub', 'Universitas Katolik Soegijapranata')) ?> &bull; Periode Evaluasi: <strong>Tahun Akademik <?= e($tahun_akademik) ?></strong>
         </p>
         <div class="breadcrumb-lpm mt-3">
             <a href="<?= SITE_URL ?>/">Beranda</a>

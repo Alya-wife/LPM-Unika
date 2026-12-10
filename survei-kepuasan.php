@@ -518,13 +518,13 @@ require_once __DIR__ . '/includes/navbar.php';
                 <div class="survei-logo-wrap">
                     <img src="<?= SITE_URL ?>/assets/images/logo-unika.png" alt="Logo UNIKA Soegijapranata" loading="lazy">
                 </div>
-                <div class="survei-main-title">Survei Kepuasan Pelayanan</div>
-                <div class="survei-main-subtitle">Lembaga Penjaminan Mutu</div>
-                <div class="survei-main-sub2">Universitas Katolik Soegijapranata</div>
+                <div class="survei-main-title"><?= e(getPengaturan('survei_header_title', 'Survei Kepuasan Pelayanan')) ?></div>
+                <div class="survei-main-subtitle"><?= e(getPengaturan('survei_header_sub1', getPengaturan('navbar_brand_title', 'Lembaga Penjaminan Mutu'))) ?></div>
+                <div class="survei-main-sub2"><?= e(getPengaturan('survei_header_sub2', getPengaturan('navbar_brand_subtitle', 'Universitas Katolik Soegijapranata'))) ?></div>
                 
                 <div class="survei-intro-text">
                     <i class="bi bi-info-circle-fill me-1"></i>
-                    Penilaian Bapak/Ibu/Saudara/i sangat bermanfaat untuk peningkatan layanan Lembaga Penjaminan Mutu Universitas Katolik Soegijapranata pada masa yang akan datang.
+                    <?= e(getPengaturan('survei_header_intro', 'Penilaian Bapak/Ibu/Saudara/i sangat bermanfaat untuk peningkatan layanan Lembaga Penjaminan Mutu Universitas Katolik Soegijapranata pada masa yang akan datang.')) ?>
                 </div>
             </div>
 

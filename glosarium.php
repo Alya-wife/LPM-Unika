@@ -35,18 +35,18 @@ try {
     <div class="container position-relative">
         <div class="hero-badge mb-3">
             <span class="hero-badge-dot"></span>
-            Kamus &amp; Terminologi Mutu
+            <?= e(getPengaturan('header_glosarium_badge', 'Kamus & Terminologi Mutu')) ?>
         </div>
-        <h1 class="page-banner-title">Glosarium Penjaminan Mutu</h1>
+        <h1 class="page-banner-title"><?= e(getPengaturan('header_glosarium_title', 'Glosarium Penjaminan Mutu')) ?></h1>
         <p class="text-white-50 mt-2 mb-0" style="max-width:700px;font-size:0.95rem;line-height:1.6;">
-            Panduan referensi terminologi, singkatan resmi, dan konsep teknis yang digunakan dalam penjaminan mutu pendidikan tinggi.
+            <?= e(getPengaturan('header_glosarium_sub', 'Panduan referensi terminologi, singkatan resmi, dan konsep teknis yang digunakan dalam penjaminan mutu pendidikan tinggi.')) ?>
         </p>
         <div class="breadcrumb-lpm">
             <a href="<?= SITE_URL ?>/">Beranda</a>
             <span>/</span>
-            <a href="<?= SITE_URL ?>/faq.php">FAQ</a>
+            <a href="<?= SITE_URL ?>/faq.php"><?= e(getPengaturan('nav_label_faq', 'FAQ')) ?></a>
             <span>/</span>
-            <span class="current">Glosarium</span>
+            <span class="current"><?= e(getPengaturan('nav_sub_faq_glosarium', 'Glosarium')) ?></span>
         </div>
     </div>
 </div>

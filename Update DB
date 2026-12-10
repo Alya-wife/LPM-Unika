@@ -1,3 +1,162 @@
-ALTER TABLE `pemeringkatan` 
-ADD COLUMN `logo` VARCHAR(255) NULL DEFAULT NULL AFTER `peringkat_dari`,
-ADD COLUMN `logo_height` INT NOT NULL DEFAULT 75 AFTER `logo`;
+-- =========================================================================
+-- 1. TABEL BARU: MULTI-PERIODE SK & SERTIFIKAT PROGRAM STUDI
+-- =========================================================================
+CREATE TABLE IF NOT EXISTS `akreditasi_prodi_periode` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `prodi_id` INT NOT NULL,
+  `periode` VARCHAR(50) NOT NULL,
+  `peringkat` VARCHAR(50) DEFAULT NULL,
+  `lembaga` VARCHAR(100) DEFAULT NULL,
+  `no_sk` VARCHAR(150) DEFAULT NULL,
+  `masa_berlaku` DATE DEFAULT NULL,
+  `file_sk` VARCHAR(255) DEFAULT NULL,
+  `file_sertifikat` VARCHAR(255) DEFAULT NULL,
+  `urutan` INT NOT NULL DEFAULT 1,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX `idx_prodi_id` (`prodi_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- =========================================================================
+-- 2. TABEL BARU: MULTI-PERIODE SK & SERTIFIKAT AKREDITASI INSTITUSI
+-- =========================================================================
+CREATE TABLE IF NOT EXISTS `akreditasi_institusi_periode` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `periode` VARCHAR(50) NOT NULL,
+  `peringkat` VARCHAR(50) DEFAULT 'UNGGUL',
+  `no_sk` VARCHAR(150) DEFAULT NULL,
+  `masa_berlaku` DATE DEFAULT NULL,
+  `file_sk` VARCHAR(255) DEFAULT NULL,
+  `file_sertifikat` VARCHAR(255) DEFAULT NULL,
+  `urutan` INT NOT NULL DEFAULT 1,
+  `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- =========================================================================
+-- 3. SEED OTOMATIS DATA PERIODE AWAL DARI DATA PRODI & INSTITUSI YANG ADA
+-- =========================================================================
+INSERT INTO `akreditasi_prodi_periode`
+  (`prodi_id`, `periode`, `peringkat`, `lembaga`, `no_sk`, `masa_berlaku`, `file_sk`, `file_sertifikat`, `urutan`)
+SELECT
+  ap.`id`,
+  CONCAT(
+    yr.`thn`, '/', (yr.`thn` + 1)
+  ) AS `periode`,
+  ap.`peringkat`,
+  ap.`lembaga`,
+  ap.`no_sk`,
+  CASE WHEN ap.`masa_berlaku` IS NULL OR CAST(ap.`masa_berlaku` AS CHAR) = '0000-00-00' THEN NULL ELSE ap.`masa_berlaku` END,
+  ap.`file_sk`,
+  ap.`file_sertifikat`,
+  1
+FROM `akreditasi_prodi` ap
+JOIN (
+  SELECT
+    `id`,
+    CASE
+      WHEN RIGHT(TRIM(IFNULL(`no_sk`, '')), 4) REGEXP '^20[0-9]{2}$'
+        THEN CAST(RIGHT(TRIM(`no_sk`), 4) AS UNSIGNED)
+      WHEN LEFT(TRIM(IFNULL(`file_sk`, '')), 4) REGEXP '^20[0-9]{2}$'
+        THEN CAST(LEFT(TRIM(`file_sk`), 4) AS UNSIGNED)
+      WHEN LEFT(TRIM(IFNULL(`file_sertifikat`, '')), 4) REGEXP '^20[0-9]{2}$'
+        THEN CAST(LEFT(TRIM(`file_sertifikat`), 4) AS UNSIGNED)
+      WHEN `masa_berlaku` IS NOT NULL AND CAST(`masa_berlaku` AS CHAR) <> '0000-00-00' AND YEAR(`masa_berlaku`) >= 2020
+        THEN GREATEST(2015, YEAR(`masa_berlaku`) - 5)
+      ELSE YEAR(CURDATE())
+    END AS `thn`
+  FROM `akreditasi_prodi`
+) yr ON yr.`id` = ap.`id`
+WHERE (TRIM(IFNULL(ap.`file_sk`, '')) <> '' OR TRIM(IFNULL(ap.`file_sertifikat`, '')) <> '')
+  AND NOT EXISTS (
+    SELECT 1 FROM `akreditasi_prodi_periode` p WHERE p.`prodi_id` = ap.`id`
+  );
+
+INSERT INTO `akreditasi_institusi_periode`
+  (`periode`, `peringkat`, `no_sk`, `masa_berlaku`, `file_sk`, `file_sertifikat`, `urutan`)
+SELECT
+  '2023/2024',
+  COALESCE((SELECT `nilai` FROM `pengaturan` WHERE `kunci` = 'akred_institusi_peringkat' LIMIT 1), 'UNGGUL'),
+  COALESCE((SELECT `nilai` FROM `pengaturan` WHERE `kunci` = 'akred_institusi_sk' LIMIT 1), ''),
+  NULLIF((SELECT `nilai` FROM `pengaturan` WHERE `kunci` = 'akred_institusi_masa_berlaku' LIMIT 1), ''),
+  COALESCE((SELECT `nilai` FROM `pengaturan` WHERE `kunci` = 'akred_institusi_sk_file' LIMIT 1), '2023_SK_Akreditasi_ISK_AIPT_UNIKA_Unggul.pdf'),
+  COALESCE((SELECT `nilai` FROM `pengaturan` WHERE `kunci` = 'akred_institusi_file' LIMIT 1), '2023_Sertifikat_Akreditasi_ISK_AIPT_UNIKA_Unggul.pdf'),
+  1
+FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM `akreditasi_institusi_periode`);
+
+-- =========================================================================
+-- 4. REVISI KONTEN & HEADER DI TABEL PENGATURAN (NON-DESTRUKTIF)
+-- =========================================================================
+INSERT INTO `pengaturan` (`kunci`, `nilai`) VALUES
+('site_title', 'Lembaga Penjaminan Mutu'),
+('navbar_brand_title', 'Lembaga Penjaminan Mutu'),
+('navbar_brand_subtitle', 'Universitas Katolik Soegijapranata'),
+('footer_brand_title', 'Lembaga Penjaminan Mutu'),
+('footer_brand_subtitle', 'Universitas Katolik Soegijapranata'),
+('footer_copyright', 'Lembaga Penjaminan Mutu Universitas Katolik Soegijapranata. All rights reserved.'),
+('portal_sista_name', 'Portal SISTA 1.0'),
+('portal_spmi_name', 'Portal SPMI Kemdiktisaintek'),
+('portal_eppepp_name', 'Portal SISTA 2.0'),
+('portal_eppepp_cs_title', 'Tautan Portal SISTA 2.0 Belum Dibuka'),
+('portal_eppepp_cs_desc', 'Pelaksanaan dan evaluasi sistem SISTA 2.0 akan diaktifkan sesuai jadwal.'),
+('spmi_intro_title', 'Mengenal SPMI di Universitas Katolik Soegijapranata'),
+('spmi_intro_text', 'Sistem Penjaminan Mutu Internal (SPMI) merupakan suatu sistem yang dikembangkan dan dilaksanakan secara mandiri oleh perguruan tinggi untuk menjamin dan meningkatkan mutu penyelenggaraan pendidikan tinggi secara terencana, sistematis, dan berkelanjutan.\n\nSPMI dilaksanakan melalui siklus PPEPP yang meliputi Penetapan, Pelaksanaan, Evaluasi, Pengendalian, dan Peningkatan Standar Pendidikan Tinggi. Siklus ini menjadi landasan bagi seluruh unit kerja, fakultas, dan program studi dalam memastikan bahwa penyelenggaraan pendidikan tinggi telah memenuhi standar yang ditetapkan serta terus ditingkatkan sesuai dengan perkembangan dan kebutuhan institusi.\n\nMelalui penerapan SPMI, Universitas Katolik Soegijapranata membangun komitmen bersama untuk mewujudkan tata kelola perguruan tinggi yang bermutu, akuntabel, dan berorientasi pada perbaikan berkelanjutan.'),
+('spmi_intro_quote', 'SPMI bukan sekadar kewajiban memenuhi standar, melainkan komitmen bersama untuk membangun budaya mutu dan mewujudkan keunggulan institusi secara berkelanjutan.'),
+('spmi_tujuan_title', 'Tujuan Pokok SPMI'),
+('spmi_tujuan_intro', 'Tujuan pokok SPMI meliputi:'),
+('spmi_tujuan_items', 'Menjamin pemenuhan standar mutu, yaitu memastikan seluruh penyelenggaraan pendidikan tinggi, baik akademik maupun nonakademik, dilaksanakan sesuai standar yang telah ditetapkan.\nMeningkatkan mutu secara berkelanjutan, melalui pelaksanaan siklus PPEPP (Penetapan, Pelaksanaan, Evaluasi, Pengendalian, dan Peningkatan).\nMembangun budaya mutu, dengan menumbuhkan kesadaran dan tanggung jawab seluruh sivitas akademika serta unit kerja terhadap mutu.\nMendorong pencapaian visi dan misi perguruan tinggi, melalui penyelenggaraan tridharma perguruan tinggi dan tata kelola institusi yang bermutu.\nMempersiapkan perguruan tinggi menghadapi akreditasi, melalui pengelolaan mutu yang sistematis, terdokumentasi, dan berbasis bukti.'),
+('spmi_regulasi_title', 'Landasan Regulasi'),
+('spmi_regulasi_items', 'Undang-Undang Nomor 12 Tahun 2012 tentang Pendidikan Tinggi.\nPeraturan Menteri Pendidikan Tinggi, Sains, dan Teknologi Nomor 39 Tahun 2025 tentang Penjaminan Mutu Pendidikan Tinggi sebagaimana telah diubah dengan Permendiktisaintek Nomor 10 Tahun 2026.'),
+('spmi_regulasi_closing', 'Melalui landasan regulasi tersebut, Universitas mengembangkan SPMI berdasarkan siklus PPEPP dengan memperhatikan Standar Nasional Pendidikan Tinggi dan standar pendidikan tinggi yang ditetapkan oleh Universitas sesuai visi, misi, dan karakteristik institusi.'),
+('header_ami_title', 'Mengenal Audit Mutu Internal (AMI)'),
+('nav_sub_ami_mengenal', 'Mengenal AMI'),
+('ami_intro_title', 'Tentang Audit Mutu Internal (AMI)'),
+('ami_intro_text', 'Audit Mutu Internal (AMI) Universitas Katolik Soegijapranata merupakan proses evaluasi yang sistematis, independen, objektif, dan terdokumentasi untuk menilai kesesuaian serta efektivitas pelaksanaan Sistem Penjaminan Mutu Internal (SPMI) pada Program Studi, Fakultas, dan Unit Kerja berdasarkan standar mutu yang telah ditetapkan oleh Universitas.\n\nAMI merupakan bagian penting dari siklus PPEPP, khususnya dalam memastikan bahwa standar yang telah ditetapkan tidak hanya dilaksanakan, tetapi juga dievaluasi efektivitasnya dan ditindaklanjuti melalui upaya pengendalian serta peningkatan mutu secara berkelanjutan.'),
+('ami_intro_desc2', 'AMI tidak dimaksudkan semata-mata untuk menemukan ketidaksesuaian atau kesalahan, melainkan menjadi sarana evaluasi dan perbaikan bersama (continuous improvement). Melalui proses audit, Universitas dapat mengidentifikasi kekuatan, menemukan area yang memerlukan perbaikan (opportunities for improvement), menilai efektivitas pengendalian risiko, serta memperoleh gambaran mengenai kesiapan Program Studi dan Unit Kerja dalam menghadapi akreditasi eksternal.'),
+('ami_prinsip_judul', 'Prinsip Kerja Audit Mutu Internal (AMI)'),
+('ami_prinsip_intro', 'Audit Mutu Internal (AMI) dilaksanakan berdasarkan prinsip-prinsip yang menjamin proses audit berjalan secara profesional, objektif, independen, dan sistematis. Prinsip-prinsip ini menjadi pedoman bagi auditor dalam melaksanakan tugasnya serta bagi auditee dalam memahami dan berpartisipasi aktif selama proses audit.\n\nDalam pelaksanaannya, AMI tidak hanya berfokus pada penilaian kesesuaian terhadap standar mutu yang telah ditetapkan, tetapi juga mengevaluasi efektivitas penerapannya, mengidentifikasi risiko, serta menemukan peluang peningkatan mutu. Oleh karena itu, proses audit dilakukan melalui komunikasi yang terbuka dan konstruktif dengan tetap berlandaskan bukti yang dapat dipertanggungjawabkan.\n\nPrinsip kerja AMI meliputi:'),
+('ami_prinsip_text', 'Independensi: Audit dilaksanakan secara mandiri dan bebas dari konflik kepentingan sehingga auditor dapat memberikan penilaian tanpa dipengaruhi kepentingan pribadi maupun pihak tertentu.\nObjektivitas: Setiap penilaian dan kesimpulan didasarkan pada fakta serta kondisi aktual, bukan asumsi, persepsi, atau pendapat subjektif.\nBerbasis Bukti: Setiap temuan dan kesimpulan audit harus didukung oleh bukti yang relevan, valid, memadai, dan dapat diverifikasi.\nSistematis dan Terencana: Audit dilaksanakan berdasarkan tahapan, kriteria, instrumen, dan prosedur yang jelas serta terdokumentasi.\nProfesional dan Berintegritas: Auditor melaksanakan tugas dengan kompetensi, tanggung jawab, kejujuran, kehati-hatian profesional, serta menjaga kerahasiaan informasi.\nBerorientasi pada Perbaikan Berkelanjutan: Hasil audit digunakan untuk mengidentifikasi ketidaksesuaian, risiko, dan peluang perbaikan sebagai dasar pengendalian dan peningkatan mutu.\nKomunikatif dan Konstruktif: Audit dilaksanakan melalui dialog dan komunikasi terbuka antara auditor dan auditee untuk membangun pemahaman bersama serta merumuskan langkah perbaikan yang tepat.'),
+('ami_prinsip_closing', 'Dengan menerapkan prinsip-prinsip tersebut, AMI diharapkan tidak hanya menjadi mekanisme evaluasi pemenuhan standar, tetapi juga menjadi instrumen strategis dalam membangun budaya mutu, memperkuat tata kelola, dan mendorong peningkatan kinerja seluruh Program Studi, Fakultas, dan Unit Kerja di lingkungan Universitas Katolik Soegijapranata.'),
+('ami_sasaran_judul', 'Sasaran Audit Mutu Internal (AMI)'),
+('ami_sasaran_intro', 'Sasaran Audit Mutu Internal (AMI) mencakup seluruh aspek penyelenggaraan pendidikan tinggi, baik akademik maupun nonakademik, pada Program Studi, Fakultas, dan Unit Kerja di lingkungan Universitas Katolik Soegijapranata.\n\nAMI bertujuan memastikan bahwa standar mutu yang telah ditetapkan tidak hanya terdokumentasi, tetapi benar-benar dilaksanakan, dievaluasi, dan ditingkatkan secara berkelanjutan.\n\nSecara umum, sasaran AMI meliputi:'),
+('ami_sasaran_text', 'Pemenuhan Standar Mutu: Kesesuaian pelaksanaan kegiatan dengan SN Dikti dan Standar Pendidikan Tinggi yang ditetapkan Universitas.\nPelaksanaan Tridharma: Keterlaksanaan dan ketercapaian mutu pendidikan, penelitian, dan pengabdian kepada masyarakat.\nTata Kelola: Efektivitas pengelolaan dan pencapaian sasaran kinerja Fakultas, Program Studi, dan Unit Kerja.\nImplementasi SPMI: Konsistensi pelaksanaan siklus PPEPP.\nPengelolaan Risiko: Identifikasi, mitigasi, dan pengendalian risiko yang memengaruhi pencapaian sasaran mutu.\nTindak Lanjut Perbaikan: Efektivitas penyelesaian temuan audit dan pelaksanaan peningkatan mutu.'),
+('buletin_section_title', 'Arsip Buletin JAMUS'),
+('buletin_intro_text', 'Temukan beragam informasi, wawasan, dan inspirasi seputar penjaminan mutu melalui koleksi Buletin JAMUS. Jelajahi setiap edisi berdasarkan tahun terbit untuk mengikuti perkembangan, praktik baik, dan upaya peningkatan mutu di Universitas Katolik Soegijapranata.'),
+('buletin_section_desc', 'Pilih tahun terbit untuk memfokuskan koleksi atau jelajahi seluruh edisi Buletin JAMUS Universitas Katolik Soegijapranata.')
+ON DUPLICATE KEY UPDATE
+  `nilai` = VALUES(`nilai`);
+
+-- =========================================================================
+-- 5. PENGGANTIAN TEKS PERMENDIKBUD -> PERMENDIKTISAINTEK
+-- =========================================================================
+UPDATE `pengaturan`
+SET `nilai` = REPLACE(
+  REPLACE(
+    REPLACE(`nilai`, 'Permendikbudristek No. 53 Tahun 2023', 'Permendiktisaintek No. 39 Tahun 2025 sebagaimana telah diubah dengan Permendiktisaintek No. 10 Tahun 2026'),
+    'Permendikbudristek', 'Permendiktisaintek'
+  ),
+  'Permendikbud', 'Permendiktisaintek'
+)
+WHERE `kunci` = 'pelatihan_narasi_lengkap' AND `nilai` LIKE '%Permendikbud%';
+
+UPDATE `glosarium` SET `kategori` = 'Permendiktisaintek' WHERE `kategori` IN ('Permendikbud', 'Permendikbudristek');
+UPDATE `glosarium` SET `sumber` = 'Permendiktisaintek No. 39/2025' WHERE `sumber` IN ('Permendikbud', 'Permendikbudristek');
+
+UPDATE `layanan_pelatihan`
+SET
+  `deskripsi` = REPLACE(REPLACE(REPLACE(`deskripsi`, 'Permendikbudristek No. 53 Tahun 2023', 'Permendiktisaintek No. 39 Tahun 2025 sebagaimana telah diubah dengan Permendiktisaintek No. 10 Tahun 2026'), 'Permendikbudristek', 'Permendiktisaintek'), 'Permendikbud', 'Permendiktisaintek'),
+  `materi_pokok` = REPLACE(REPLACE(REPLACE(`materi_pokok`, 'Permendikbudristek No. 53 Tahun 2023', 'Permendiktisaintek No. 39 Tahun 2025 sebagaimana telah diubah dengan Permendiktisaintek No. 10 Tahun 2026'), 'Permendikbudristek', 'Permendiktisaintek'), 'Permendikbud', 'Permendiktisaintek')
+WHERE `deskripsi` LIKE '%Permendikbud%' OR `materi_pokok` LIKE '%Permendikbud%';
+
+UPDATE `layanan_faq`
+SET
+  `pertanyaan` = REPLACE(REPLACE(`pertanyaan`, 'Permendikbudristek', 'Permendiktisaintek'), 'Permendikbud', 'Permendiktisaintek'),
+  `jawaban` = REPLACE(REPLACE(REPLACE(`jawaban`, 'Permendikbudristek No. 53 Tahun 2023', 'Permendiktisaintek No. 39 Tahun 2025 sebagaimana telah diubah dengan Permendiktisaintek No. 10 Tahun 2026'), 'Permendikbudristek', 'Permendiktisaintek'), 'Permendikbud', 'Permendiktisaintek')
+WHERE `pertanyaan` LIKE '%Permendikbud%' OR `jawaban` LIKE '%Permendikbud%';
+
+UPDATE `layanan_keunggulan`
+SET `deskripsi` = REPLACE(REPLACE(`deskripsi`, 'Permendikbudristek', 'Permendiktisaintek'), 'Permendikbud', 'Permendiktisaintek')
+WHERE `deskripsi` LIKE '%Permendikbud%';
+
+UPDATE `layanan_alur`
+SET `deskripsi` = REPLACE(REPLACE(`deskripsi`, 'Permendikbudristek', 'Permendiktisaintek'), 'Permendikbud', 'Permendiktisaintek')
+WHERE `deskripsi` LIKE '%Permendikbud%';

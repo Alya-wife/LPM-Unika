@@ -521,6 +521,15 @@ function renderAkreditasiSection($type, $block = [], $is_builder = false) {
                             <button type="button" class="btn btn-sm btn-filter" data-filter="unggul">Unggul (<?= $rekap_peringkat['Unggul'] ?? 0 ?>)</button>
                             <button type="button" class="btn btn-sm btn-filter" data-filter="baik sekali">Baik Sekali (<?= $rekap_peringkat['Baik Sekali'] ?? 0 ?>)</button>
                             <button type="button" class="btn btn-sm btn-filter" data-filter="baik">Baik (<?= $rekap_peringkat['Baik'] ?? 0 ?>)</button>
+                            <button type="button" class="btn btn-sm btn-filter" data-filter="terakreditasi">Terakreditasi (<?= $rekap_peringkat['Terakreditasi'] ?? 0 ?>)</button>
+                            <button type="button" class="btn btn-sm btn-filter" data-filter="terakreditasi sementara">Terakreditasi Sementara (<?= $rekap_peringkat['Terakreditasi Sementara'] ?? 0 ?>)</button>
+                            <?php
+                            $known_peringkat_keys = ['Unggul', 'Baik Sekali', 'Baik', 'Terakreditasi', 'Terakreditasi Sementara'];
+                            foreach ($rekap_peringkat as $pk => $pcnt):
+                                if ($pk !== '' && $pcnt > 0 && !in_array($pk, $known_peringkat_keys, true)):
+                            ?>
+                            <button type="button" class="btn btn-sm btn-filter" data-filter="<?= htmlspecialchars(strtolower(trim($pk))) ?>"><?= htmlspecialchars($pk) ?> (<?= $pcnt ?>)</button>
+                            <?php endif; endforeach; ?>
                             <span class="text-muted d-none d-md-inline" style="opacity:0.4;">|</span>
                             <button type="button" class="btn btn-sm btn-filter" data-filter="s1">Sarjana / S1</button>
                             <button type="button" class="btn btn-sm btn-filter" data-filter="s2">Magister / S2</button>
@@ -650,7 +659,7 @@ function renderAkreditasiSection($type, $block = [], $is_builder = false) {
                                                     data-prodi="<?= strtolower(htmlspecialchars($p['program_studi'] ?? '')) ?>" 
                                                     data-fakultas="<?= strtolower(htmlspecialchars($p['fakultas'] ?? '')) ?>"
                                                     data-strata="<?= strtolower(htmlspecialchars($p['strata'] ?? '')) ?>"
-                                                    data-peringkat="<?= strtolower(htmlspecialchars($disp_peringkat)) ?>"
+                                                    data-peringkat="<?= htmlspecialchars(strtolower(trim($disp_peringkat))) ?>"
                                                     data-lembaga="<?= strtolower(htmlspecialchars($disp_lembaga)) ?>"
                                                     data-nosk="<?= strtolower(htmlspecialchars($disp_nosk)) ?>">
                                                     <td class="text-center text-muted" style="font-size:0.82rem;"><?= $idx + 1 ?></td>
@@ -913,7 +922,7 @@ function renderAkreditasiSection($type, $block = [], $is_builder = false) {
                                 } else if (currentFilter === 'profesi') {
                                     matchFilter = strata.includes('profesi');
                                 } else {
-                                    matchFilter = peringkat.includes(currentFilter);
+                                    matchFilter = peringkat.trim() === currentFilter;
                                 }
 
                                 if (matchSearch && matchFilter) {
